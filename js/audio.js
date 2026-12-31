@@ -1,0 +1,50 @@
+// 소리도 전부 그 자리에서 만든다
+(function () {
+  let ac, out, wet, wind, slide, pad = [], on = true, beat = 0, next = 0, zone = 0, live = false, heat = 0;
+  const SC = [[0,2,4,7,9],[0,3,5,7,10],[0,2,5,7,9],[0,1,5,7,8],[0,2,4,6,9],[0,3,7,8,10]];
+  const ROOT = [50, 53, 57, 45, 55, 48], CH = [[0,7,12,16],[0,7,10,15],[0,5,12,14],[0,7,8,13],[0,6,11,16],[0,8,12,15]];
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  function init() {
+    if (ac) { ac.resume(); return; }
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    const lim = ac.createDynamicsCompressor(); lim.threshold.value = -14; lim.ratio.value = 6; lim.connect(ac.destination);
+    out = ac.createGain(); out.gain.value = on ? .8 : 0; out.connect(lim);
+    const cv = ac.createConvolver(), n = ac.sampleRate * 2.6, ir = ac.createBuffer(2, n, ac.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2.8); }
+    cv.buffer = ir; wet = ac.createGain(); wet.gain.value = .42; wet.connect(cv); cv.connect(out);
+    const nb = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    const noise = (type, f, q) => { const s = ac.createBufferSource(); s.buffer = nb; s.loop = true; const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; const g = ac.createGain(); g.gain.value = 0; s.connect(b); b.connect(g); g.connect(out); s.start(); return { b, g, nb }; };
+    wind = noise('bandpass', 400, .7); slide = noise('bandpass', 2400, .6);
+    for (let i = 0; i < 4; i++) { const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o2.type = 'triangle'; o2.detune.value = 9; o.detune.value = -5; f.type = 'lowpass'; f.frequency.value = 480; g.gain.value = .028; o.connect(f); o2.connect(f); f.connect(g); g.connect(out); g.connect(wet); o.start(); o2.start(); pad.push({ o, o2, f, g }); }
+    setZone(zone); setInterval(tick, 60);
+  }
+  function setZone(z) { zone = z % 6; if (!ac) return; pad.forEach((p, i) => { const f = hz(ROOT[zone] + CH[zone][i]); p.o.frequency.setTargetAtTime(f, ac.currentTime, .5); p.o2.frequency.setTargetAtTime(f, ac.currentTime, .5); }); }
+  function tone(f, t, d, v, type = 'sine', w = .6, to) {
+    if (!ac || f > 12000) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0004, t + d); o.connect(g); g.connect(out); const s = ac.createGain(); s.gain.value = w; g.connect(s); s.connect(wet); o.start(t); o.stop(t + d + .05); }
+  const bell = (m, v, d = 1.1, dt = 0) => { if (!ac) return; const t = ac.currentTime + dt, f = hz(m); tone(f, t, d, v); tone(f * 2.756, t, d * .35, v * .28); tone(f * 5.4, t, d * .14, v * .12); };
+  const deg = (i, o = 24) => { const s = SC[zone]; return ROOT[zone] + o + s[i % 5] + 12 * Math.floor(i / 5); };
+  function thump(v, f = 120) { if (ac) tone(f, ac.currentTime, .34, v, 'sine', .2, 34); }
+  function tick() {   // 달릴수록 겹이 늘어나는 박자
+    if (!ac || !live) return; const st = 60 / 104 / 2; if (next < ac.currentTime - .5) next = ac.currentTime + .05;
+    while (next < ac.currentTime + .14) { const b = beat++ % 16, z = ROOT[zone];
+      if (b % 8 === 0) tone(hz(z - 12), next, .5, .16, 'triangle', .1); if (b % 8 === 5) tone(hz(z - 12 + CH[zone][1]), next, .3, .1, 'triangle', .1);
+      if (heat > .25 && b % 4 === 0) tone(110, next, .16, .2 * Math.min(1, heat + .2), 'sine', .04, 38);
+      if (heat > .45 && b % 2 === 1) tone(6800 + 900 * (b % 3), next, .035, .02, 'square', .1);
+      if (heat > .1) { const s = [0, 2, 4, 3, 1, 4, 2, 5, 0, 3, 4, 6, 1, 4, 3, 2][b]; if (heat > .6 || b % 2 === 0) tone(hz(deg(s, 12)), next, .26, .032 + .03 * heat, 'triangle', .9); }
+      next += st; } }
+  window.SND = { init, setZone, setLive: v => live = v, mute(v) { on = !v; if (ac) out.gain.setTargetAtTime(on ? .8 : 0, ac.currentTime, .05); }, hush: v => { if (ac) v ? ac.suspend() : ac.resume(); },
+    frame(sp, ground, h, hold) { if (!ac) return; const t = ac.currentTime, k = Math.min(1, sp / 75); heat = h;
+      wind.g.gain.setTargetAtTime(live ? .015 + .13 * k * k * (ground ? .55 : 1) : .012, t, .08); wind.b.frequency.setTargetAtTime(260 + 1100 * k, t, .1);
+      slide.g.gain.setTargetAtTime(live && ground ? .02 + .07 * k + (hold ? .035 : 0) : 0, t, .035); slide.b.frequency.setTargetAtTime(1300 + 2600 * k, t, .06);
+      pad.forEach(p => p.f.frequency.setTargetAtTime(380 + 1500 * h, t, .4)); },
+    shard: (() => { let n = 0, l = 0; return () => { const t = performance.now(); n = t - l < 420 ? n + 1 : 0; l = t; bell(deg(Math.min(n, 11), 24), .055, .5); }; })(),
+    perfect(n) { thump(.4); bell(deg(Math.min(n + 1, 12)), .2, 1.4); bell(deg(Math.min(n + 3, 14)), .12, 1.4, .06); },
+    land() { thump(.22, 90); }, bad() { thump(.38, 70); if (ac) tone(hz(ROOT[zone] + 1), ac.currentTime, .35, .06, 'sawtooth', .2, hz(ROOT[zone] - 11)); },
+    launch() { if (ac) tone(220, ac.currentTime, .5, .05, 'sine', .8, 780); }, lift() { if (ac) { tone(180, ac.currentTime, .7, .12, 'sine', .9, 1100); bell(deg(4), .1, .9, .1); } },
+    pop(q) { thump(.18, 150); if (ac) { tone(330, ac.currentTime, .22, .07, 'triangle', .6, 990); bell(deg(5), .06 * q, .5); } },
+    rail() { thump(.45, 140); [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(i => bell(deg(i, 12), .06, .5, i * .2)); if (ac) tone(90, ac.currentTime, 2.4, .1, 'sawtooth', .5, 360); },
+    flare() { [0, 2, 4, 5, 7, 9].forEach((d, i) => bell(deg(d), .14, 1.6, i * .055)); thump(.6, 160); }, zone() { [0, 4, 7, 9].forEach((d, i) => bell(deg(d, 12), .17, 3, i * .13)); thump(.5, 100); },
+    beast() { if (!ac) return; const t = ac.currentTime, z = ROOT[zone]; tone(hz(z), t, 2.6, .2, 'sine', 1.4, hz(z + 7)); tone(hz(z + 12), t + .3, 2.4, .1, 'triangle', 1.4, hz(z + 19)); [0, 2, 4, 7, 9, 11].forEach((d, i) => bell(deg(d, 24), .08, 2.6, .5 + i * .16)); },
+    over() { [7, 5, 4, 2, 0].forEach((d, i) => bell(deg(d, 12), .13, 2.6, i * .24)); }, ui() { bell(deg(4, 36), .05, .25); }, buy() { [0, 4, 7].forEach((d, i) => bell(deg(d, 36), .1, .9, i * .07)); }, no() { thump(.2, 80); } };
+})();
