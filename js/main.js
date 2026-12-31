@@ -305,13 +305,13 @@ let taps = 0, tapT; $('logo').onclick = () => { clearTimeout(tapT); tapT = setTi
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') pause(true); else SND.hush(true); } else if (!paused) SND.hush(false); });
 
 /* 누르기: 화면 어디든 */
-let sx = null; const down = e => { if (e.button) return; sx = e.clientX; if (mode === 'intro') { if (tale > .5) introEnd(); sx = null; return; } if (mode === 'play') { hold = true; e.preventDefault(); } };
+let sx = null; const down = e => { if (e.button) return; sx = e.clientX; if (mode === 'intro') { sx = null; return; } if (mode === 'play') { hold = true; e.preventDefault(); } };
 const up = e => { if (mode !== 'play' && sx !== null && e.type === 'pointerup' && !document.body.dataset.sheet) { const d = e.clientX - sx; if (Math.abs(d) > 40) turn(d < 0 ? 1 : -1); else if (e.target === cv && mode === 'home' && S.rays.includes(RAYS[rayI].id)) start(); } hold = false; sx = null; };
 cv.addEventListener('pointerdown', down); addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('blur', () => hold = false); addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('keydown', e => { if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; } const sh = document.body.dataset.sheet;
   if (e.code === 'Escape' || e.code === 'KeyP') { if (sh) closeSheet(); else if (mode === 'dex') home(); else pause(!paused); }
   if (e.code === 'ArrowLeft') turn(-1); if (e.code === 'ArrowRight') turn(1);
-  if (e.code === 'Space' || e.code === 'ArrowDown') { e.preventDefault(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); if (sh) return; if (mode === 'intro') { introEnd(); return; } if (paused) pause(false); else if (mode === 'play') hold = true; else if (mode === 'home' && S.rays.includes(RAYS[rayI].id) || mode === 'over') start(); } });
+  if (e.code === 'Space' || e.code === 'ArrowDown') { e.preventDefault(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); if (sh) return; if (mode === 'intro') return; if (paused) pause(false); else if (mode === 'play') hold = true; else if (mode === 'home' && S.rays.includes(RAYS[rayI].id) || mode === 'over') start(); } });
 addEventListener('keyup', e => { if (e.code === 'Space' || e.code === 'ArrowDown') hold = false; });
 
 /* ---------- 매 장면 ---------- */
