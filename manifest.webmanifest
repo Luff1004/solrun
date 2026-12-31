@@ -1,0 +1,18 @@
+{
+  "id": "/solrun/",
+  "name": "SOLRUN",
+  "short_name": "SOLRUN",
+  "description": "해가 지기 전까지 가오리를 타고 달리는 원버튼 게임",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#8f3d3c",
+  "theme_color": "#8f3d3c",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
