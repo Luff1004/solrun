@@ -1,6 +1,6 @@
 // 소리도 전부 그 자리에서 만든다
 (function () {
-  let ac, out, wet, wind, slide, pad = [], on = true, beat = 0, next = 0, zone = 0, live = false, heat = 0;
+  let ac, out, wet, wind, slide, pad = [], on = true, beat = 0, next = 0, zone = 0, live = false, heat = 0, tempo = 104, bend = 0, lead = 12;
   const SC = [[0,2,4,7,9],[0,3,5,7,10],[0,2,5,7,9],[0,1,5,7,8],[0,2,4,6,9],[0,3,7,8,10],[0,2,3,7,10],[0,1,3,7,8],[0,2,5,7,10],[0,2,4,6,11],[0,3,5,6,10],[0,1,4,7,8]];
   const ROOT = [50, 53, 57, 45, 55, 48, 47, 51, 54, 52, 46, 44], CH = [[0,7,12,16],[0,7,10,15],[0,5,12,14],[0,7,8,13],[0,6,11,16],[0,8,12,15],[0,7,10,15],[0,7,8,15],[0,7,12,14],[0,7,11,16],[0,6,12,15],[0,7,13,16]];
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -18,7 +18,8 @@
     for (let i = 0; i < 4; i++) { const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o2.type = 'triangle'; o2.detune.value = 9; o.detune.value = -5; f.type = 'lowpass'; f.frequency.value = 480; g.gain.value = .028; o.connect(f); o2.connect(f); f.connect(g); g.connect(out); g.connect(wet); o.start(); o2.start(); pad.push({ o, o2, f, g }); }
     setZone(zone); setInterval(tick, 60);
   }
-  function setZone(z) { zone = z % 12; if (!ac) return; pad.forEach((p, i) => { const f = hz(ROOT[zone] + CH[zone][i]); p.o.frequency.setTargetAtTime(f, ac.currentTime, .5); p.o2.frequency.setTargetAtTime(f, ac.currentTime, .5); }); }
+  function setZone(z, m = 0) { zone = z < 12 ? z : 12 + (z - 12) % 48; if (zone >= 12 && !SC[zone]) { const k = (z * 5 + 3) % 12; SC[zone] = SC[k]; CH[zone] = CH[k]; ROOT[zone] = 44 + (z * 7) % 12; }
+    tempo = m === 14 ? 74 : m === 15 ? 88 : 104 + Math.min(26, Math.max(0, m - 1) * 2); bend = m === 14 ? 38 : m === 13 ? 16 : m === 15 ? 14 : 0; lead = m === 15 ? 24 : 12; if (!ac) return; pad.forEach((p, i) => { p.o.detune.setTargetAtTime(-5 - bend * (i % 2 ? 1 : .3), ac.currentTime, .5); p.o2.detune.setTargetAtTime(9 + bend, ac.currentTime, .5); }); pad.forEach((p, i) => { const f = hz(ROOT[zone] + CH[zone][i]); p.o.frequency.setTargetAtTime(f, ac.currentTime, .5); p.o2.frequency.setTargetAtTime(f, ac.currentTime, .5); }); }
   function tone(f, t, d, v, type = 'sine', w = .6, to) {
     if (!ac || f > 12000) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0004, t + d); o.connect(g); g.connect(out); const s = ac.createGain(); s.gain.value = w; g.connect(s); s.connect(wet); o.start(t); o.stop(t + d + .05); }
@@ -26,12 +27,12 @@
   const deg = (i, o = 24) => { const s = SC[zone]; return ROOT[zone] + o + s[i % 5] + 12 * Math.floor(i / 5); };
   function thump(v, f = 120) { if (ac) tone(f, ac.currentTime, .34, v, 'sine', .2, 34); }
   function tick() {   // 달릴수록 겹이 늘어나는 박자
-    if (!ac || !live) return; const st = 60 / 104 / 2; if (next < ac.currentTime - .5) next = ac.currentTime + .05;
+    if (!ac || !live) return; const st = 60 / tempo / 2; if (next < ac.currentTime - .5) next = ac.currentTime + .05;
     while (next < ac.currentTime + .14) { const b = beat++ % 16, z = ROOT[zone];
       if (b % 8 === 0) tone(hz(z - 12), next, .5, .16, 'triangle', .1); if (b % 8 === 5) tone(hz(z - 12 + CH[zone][1]), next, .3, .1, 'triangle', .1);
       if (heat > .25 && b % 4 === 0) tone(110, next, .16, .2 * Math.min(1, heat + .2), 'sine', .04, 38);
       if (heat > .45 && b % 2 === 1) tone(6800 + 900 * (b % 3), next, .035, .02, 'square', .1);
-      if (heat > .1) { const s = [0, 2, 4, 3, 1, 4, 2, 5, 0, 3, 4, 6, 1, 4, 3, 2][b]; if (heat > .6 || b % 2 === 0) tone(hz(deg(s, 12)), next, .26, .032 + .03 * heat, 'triangle', .9); }
+      if (heat > .1) { const s = [0, 2, 4, 3, 1, 4, 2, 5, 0, 3, 4, 6, 1, 4, 3, 2][b]; if (heat > .6 || b % 2 === 0) tone(hz(deg(s, lead)), next, .26, .032 + .03 * heat, 'triangle', .9); }
       next += st; } }
   window.SND = { init, setZone, setLive: v => live = v, mute(v) { on = !v; if (ac) out.gain.setTargetAtTime(on ? .8 : 0, ac.currentTime, .05); }, hush: v => { if (ac) v ? ac.suspend() : ac.resume(); },
     frame(sp, ground, h, hold) { if (!ac) return; const t = ac.currentTime, k = Math.min(1, sp / 75); heat = h;
