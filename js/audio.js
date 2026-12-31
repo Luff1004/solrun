@@ -1,8 +1,8 @@
 // 소리도 전부 그 자리에서 만든다
 (function () {
   let ac, out, wet, wind, slide, pad = [], on = true, beat = 0, next = 0, zone = 0, live = false, heat = 0;
-  const SC = [[0,2,4,7,9],[0,3,5,7,10],[0,2,5,7,9],[0,1,5,7,8],[0,2,4,6,9],[0,3,7,8,10]];
-  const ROOT = [50, 53, 57, 45, 55, 48], CH = [[0,7,12,16],[0,7,10,15],[0,5,12,14],[0,7,8,13],[0,6,11,16],[0,8,12,15]];
+  const SC = [[0,2,4,7,9],[0,3,5,7,10],[0,2,5,7,9],[0,1,5,7,8],[0,2,4,6,9],[0,3,7,8,10],[0,2,3,7,10],[0,1,3,7,8],[0,2,5,7,10],[0,2,4,6,11],[0,3,5,6,10],[0,1,4,7,8]];
+  const ROOT = [50, 53, 57, 45, 55, 48, 47, 51, 54, 52, 46, 44], CH = [[0,7,12,16],[0,7,10,15],[0,5,12,14],[0,7,8,13],[0,6,11,16],[0,8,12,15],[0,7,10,15],[0,7,8,15],[0,7,12,14],[0,7,11,16],[0,6,12,15],[0,7,13,16]];
   const hz = m => 440 * Math.pow(2, (m - 69) / 12);
   function init() {
     if (ac) { ac.resume(); return; }
@@ -18,7 +18,7 @@
     for (let i = 0; i < 4; i++) { const o = ac.createOscillator(), o2 = ac.createOscillator(), f = ac.createBiquadFilter(), g = ac.createGain(); o.type = 'sawtooth'; o2.type = 'triangle'; o2.detune.value = 9; o.detune.value = -5; f.type = 'lowpass'; f.frequency.value = 480; g.gain.value = .028; o.connect(f); o2.connect(f); f.connect(g); g.connect(out); g.connect(wet); o.start(); o2.start(); pad.push({ o, o2, f, g }); }
     setZone(zone); setInterval(tick, 60);
   }
-  function setZone(z) { zone = z % 6; if (!ac) return; pad.forEach((p, i) => { const f = hz(ROOT[zone] + CH[zone][i]); p.o.frequency.setTargetAtTime(f, ac.currentTime, .5); p.o2.frequency.setTargetAtTime(f, ac.currentTime, .5); }); }
+  function setZone(z) { zone = z % 12; if (!ac) return; pad.forEach((p, i) => { const f = hz(ROOT[zone] + CH[zone][i]); p.o.frequency.setTargetAtTime(f, ac.currentTime, .5); p.o2.frequency.setTargetAtTime(f, ac.currentTime, .5); }); }
   function tone(f, t, d, v, type = 'sine', w = .6, to) {
     if (!ac || f > 12000) return; const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .006); g.gain.exponentialRampToValueAtTime(.0004, t + d); o.connect(g); g.connect(out); const s = ac.createGain(); s.gain.value = w; g.connect(s); s.connect(wet); o.start(t); o.stop(t + d + .05); }
@@ -46,5 +46,5 @@
     rail() { thump(.45, 140); [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(i => bell(deg(i, 12), .06, .5, i * .2)); if (ac) tone(90, ac.currentTime, 2.4, .1, 'sawtooth', .5, 360); },
     flare() { [0, 2, 4, 5, 7, 9].forEach((d, i) => bell(deg(d), .14, 1.6, i * .055)); thump(.6, 160); }, zone() { [0, 4, 7, 9].forEach((d, i) => bell(deg(d, 12), .17, 3, i * .13)); thump(.5, 100); },
     beast() { if (!ac) return; const t = ac.currentTime, z = ROOT[zone]; tone(hz(z), t, 2.6, .2, 'sine', 1.4, hz(z + 7)); tone(hz(z + 12), t + .3, 2.4, .1, 'triangle', 1.4, hz(z + 19)); [0, 2, 4, 7, 9, 11].forEach((d, i) => bell(deg(d, 24), .08, 2.6, .5 + i * .16)); },
-    over() { [7, 5, 4, 2, 0].forEach((d, i) => bell(deg(d, 12), .13, 2.6, i * .24)); }, mom(o = 24, v = .11) { [4, 2, 5].forEach((d, i) => bell(deg(d, o), v, 2.6, i * .34)); }, ui() { bell(deg(4, 36), .05, .25); }, buy() { [0, 4, 7].forEach((d, i) => bell(deg(d, 36), .1, .9, i * .07)); }, no() { thump(.2, 80); } };
+    over() { [7, 5, 4, 2, 0].forEach((d, i) => bell(deg(d, 12), .13, 2.6, i * .24)); }, thorn() { thump(.55, 60); if (ac) { tone(900, ac.currentTime, .18, .09, 'sawtooth', .3, 140); tone(1700, ac.currentTime, .09, .05, 'square', .2, 300); } }, leap() { bell(deg(6, 24), .05, .6); bell(deg(8, 24), .035, .6, .07); }, mom(o = 24, v = .11) { [4, 2, 5].forEach((d, i) => bell(deg(d, o), v, 2.6, i * .34)); }, ui() { bell(deg(4, 36), .05, .25); }, buy() { [0, 4, 7].forEach((d, i) => bell(deg(d, 36), .1, .9, i * .07)); }, no() { thump(.2, 80); } };
 })();

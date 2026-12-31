@@ -8,15 +8,21 @@
     { top:'#0f4f8c', hor:'#c4eef2', lit:'#e2f7ff', shade:'#2c71ab', sun:'#ffffff', glow:'#58f0ff', prop:'#8fd4ee', path:'#ffae2b', hz:0.32, mat:[1,0,0,0], rip:.25,star:.15,amb:[1,-2.4,.6,.9] },
     { top:'#150a12', hor:'#c2411f', lit:'#5a4347', shade:'#150d14', sun:'#ff9a52', glow:'#ff6a24', prop:'#33262c', path:'#ffd9a0', hz:1, mat:[0,1,0,0], rip:.4, star:.1, amb:[1,2.6,0,1] },
     { top:'#69b4f4', hor:'#ffd9ee', lit:'#fff0f7', shade:'#9c9cea', sun:'#fffce2', glow:'#ffe94a', prop:'#ffffff', path:'#ffab1f', hz:0.3, mat:[0,0,1,0], rip:0,  star:0,  amb:[.3,.8,0,1.5] },
-    { top:'#04040f', hor:'#33247a', lit:'#5a55b4', shade:'#0c0a26', sun:'#e6dcff', glow:'#7df3ff', prop:'#241f58', path:'#9ff8ff', hz:1, mat:[0,0,0,1], rip:0,  star:1,  amb:[.2,.3,0,.8] }
+    { top:'#04040f', hor:'#33247a', lit:'#5a55b4', shade:'#0c0a26', sun:'#e6dcff', glow:'#7df3ff', prop:'#241f58', path:'#9ff8ff', hz:1, mat:[0,0,0,1], rip:0,  star:1,  amb:[.2,.3,0,.8] },
+    { top:'#05152e', hor:'#2f8ea2', lit:'#3d86a0', shade:'#0a2244', sun:'#eef8ff', glow:'#5dffe0', prop:'#1c5a72', path:'#c4fff3', hz:.6, mat:[.7,0,0,0], rip:.5, star:.8, amb:[1.5,.5,.3,1] },
+    { top:'#160a2c', hor:'#a0508f', lit:'#7d4590', shade:'#210d33', sun:'#ffeaf6', glow:'#eab0ff', prop:'#4a1f5a', path:'#ffe0fb', hz:.6, mat:[0,0,0,0], rip:.8, star:.6, amb:[.8,-.7,.5,1.1] },
+    { top:'#1a2442', hor:'#9aabcf', lit:'#8b98c2', shade:'#2a3156', sun:'#f6f9ff', glow:'#cfe6ff', prop:'#4d5a88', path:'#ffe9a8', hz:.5, mat:[0,0,0,0], rip:1, star:.35, amb:[7,-.8,1.6,.8] },
+    { top:'#0a0f33', hor:'#7479dc', lit:'#b3bcff', shade:'#272c78', sun:'#ffffff', glow:'#b99bff', prop:'#8088e0', path:'#ffc95e', hz:.4, mat:[1,0,0,0], rip:.15, star:.7, amb:[.6,-1.6,.4,.9] },
+    { top:'#0b1216', hor:'#7f9a8e', lit:'#d2d8c4', shade:'#37463f', sun:'#fbffe6', glow:'#9dffb5', prop:'#d6d8c4', path:'#7dffab', hz:.5, mat:[0,0,0,0], rip:.6, star:.6, amb:[1.2,.6,.2,1] },
+    { top:'#030108', hor:'#5b2a86', lit:'#41305a', shade:'#0a0614', sun:'#ffe7c2', glow:'#ffb13d', prop:'#221436', path:'#ffe6ae', hz:.9, mat:[0,.8,0,0], rip:.3, star:1, amb:[.5,1.6,0,1] }
   ].map(p => { for (const k of ['top','hor','lit','shade','sun','glow','prop','path']) p[k] = c(p[k]); return p; });
 
   const u = v => ({ value: v }), col = () => u(new T.Color());
   const U = { uTime:u(0), uSun:u(new T.Vector3()), uTop:col(), uHor:col(), uLit:col(), uShade:col(), uSunC:col(), uGlow:col(), uProp:col(), uPc:col(), uHz:u(1),
-    uMat:u(new T.Vector4()), uRip:u(1), uStar:u(0), uNight:u(0), uP:u(new T.Vector4()), uLand:u(new T.Vector4()), uScroll:u(0), uPath:u(1), uFl:u(0) };
+    uMat:u(new T.Vector4()), uRip:u(1), uStar:u(0), uNight:u(0), uP:u(new T.Vector4()), uLand:u(new T.Vector4()), uScroll:u(0), uPath:u(1), uFl:u(0), uMoon:u(0) };
 
   const COM = `
-  uniform float uTime,uRip,uStar,uNight,uScroll,uPath,uFl; uniform vec3 uSun,uTop,uHor,uLit,uShade,uSunC,uGlow,uProp,uPc; uniform float uHz; uniform vec4 uMat,uP,uLand;
+  uniform float uTime,uRip,uStar,uNight,uScroll,uPath,uFl,uMoon; uniform vec3 uSun,uTop,uHor,uLit,uShade,uSunC,uGlow,uProp,uPc; uniform float uHz; uniform vec4 uMat,uP,uLand;
   float hs(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
   float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
   vec3 fogc(vec3 d){vec2 s=normalize(uSun.xz),q=normalize(d.xz);return uHor+uSunC*pow(max(dot(s,q),0.),24.)*.34*uHz*(1.-uNight);}
@@ -48,6 +54,7 @@
       float day=1.-uNight;
       float disc=smoothstep(.092,.0895,sd);
       c=mix(c,mix(uSunC,mix(uGlow,uHor,.45),smoothstep(.03,-.09,r.y-uSun.y)*.7),disc*day);
+      if(uMoon>.5){vec2 m=vec2(a-atan(uSun.z,uSun.x),r.y-uSun.y)/.09;float k=ns(m*1.5+4.)*.65+ns(m*4.+9.)*.35;float cr=smoothstep(.5,.72,k)*.3+smoothstep(.25,1.15,length(m-vec2(-.45,.35)))*.38;c=mix(c,mix(uSunC,uTop+uHor*.35,cr),disc*day);}
       c+=uSunC*(uHz*.7+.3)*(exp(-sd*7.)*.36+exp(-max(sd-.09,0.)*20.)*.2*(1.-disc))*day*(1.-disc*.75);
       float m1=ridge(a,7.,.00022)*.085-.012,m2=ridge(a+4.,11.,.0005)*.06-.02;
       c=mix(c,mix(hc,mix(uTop,uShade,.35),.34),smoothstep(0.,.0022,m1-e));
@@ -129,6 +136,9 @@
         else if(uPt<2.5){vec2 h=fract(vec2(o.x*1.7,abs(o.z)*1.7))-.5;b=mix(uC1,uC2,step(.5,s));g=smoothstep(.06,.02,abs(length(h)-.27));}
         else if(uPt<3.5){b=mix(uC1,uC2,smoothstep(.2,1.,s));g=smoothstep(.9,1.,sin(o.x*7.+abs(o.z)*5.-uTime*4.))*.5;}
         else if(uPt<4.5){b=mix(uC1,uC2,smoothstep(.1,.9,s+ns(o.xz*3.)*.3));vec2 h=o.xz*4.5;g=step(.84,hs(floor(h)))*smoothstep(.3,.08,length(fract(h)-.5))*(.6+.4*sin(uTime*6.+o.x*9.));}
+        else if(uPt>7.5){float r=length(vec2(o.x+.15,o.z)),r2=length(vec2(o.x-.12,o.z-.22));float q=ns(o.xz*2.4+2.);b=mix(uC1,uC2,smoothstep(.55,.62,q)*.55+smoothstep(.75,1.,s)*.5);g=smoothstep(.72,.68,r)*smoothstep(.56,.6,r2);}
+        else if(uPt>6.5){float q=abs(fract(s*4.5-.2)-.5),z=fract(o.x*2.6+floor(s*4.5-.2)*.37);b=mix(uC1,uC2,s);g=smoothstep(.2,.06,length(vec2(q*1.1,(z-.5)*.8)))*(.35+.65*smoothstep(.2,1.,sin(uTime*3.-s*6.)*.5+.5))*step(.1,s)+smoothstep(.06,.0,abs(o.z))*.4;}
+        else if(uPt>5.5){b=mix(uC1,uC2,smoothstep(.5,.54,ns(o.xz*1.25+vec2(3.,7.))));b=mix(b,vec3(.07,.06,.1),smoothstep(.63,.66,ns(o.xz*1.8+11.)));}
         else{b=uC1;float r=length(vec2(o.x+.15,o.z));g=smoothstep(.12,.0,abs(r-.7))*1.2+smoothstep(.93,1.,s)*.6;b*=smoothstep(.3,.7,r)*.8+.2;}
         if(k>.5){b=k>1.5?vec3(1.):uC2;g=k>1.5?1.:0.;}
         vec3 c=b*mix(uShade*.5+.22,vec3(1.08),li);c=mix(c*.72+uC2*.12,c,top);

@@ -118,5 +118,31 @@
         G(b => { for (let i = 0; i < 9; i++) b.add(new T.OctahedronGeometry(R(1, 4)), M(R(-16, 16), R(8, 38), R(-10, 10), r() * 3, r() * 3, 0, 1, 1.8, 1)); }) ]
     ];
   }
-  window.MODELS = { B, ray, BEASTS, props };
+  // 두 번째 길의 것들
+  function props2() {
+    const r = SIM.rng(191), R = (a, b) => a + (b - a) * r(), G = f => { const b = new B(); f(b); return b.geo('aE', 1); };
+    const curl = (b, x, z, h, k, w) => b.tube(26, 6, u => [x + S(u * 5 + k) * h * .24 * u + h * .3 * u * u, h * S(u * 2.3) - 2, z + C(u * 4 + k) * h * .2 * u], u => w * (1 - u) + .06);
+    return [
+      [ ...[0, 1, 2].map(k => G(b => { for (let i = 0; i < 5 + k * 2; i++) { const x = R(-9, 9), z = R(-6, 6), h = R(9, 24); b.tube(10, 6, u => [x + S(u * 3 + i) * 2.6 * u, h * u - 2, z + C(u * 2 + i) * 2.4 * u], u => 1.1 - .7 * u, u => [Math.pow(u, 6) * .9, 0]); b.add(new T.SphereGeometry(R(.8, 1.6), 10, 8), M(x + S(3 + i) * 2.6, h - 2, z + C(2 + i) * 2.4), .95); } })) ],
+      [ ...[0, 1, 2].map(k => G(b => { for (let i = 0; i < 4 + k; i++) { const x = R(-8, 8), z = R(-6, 6), h = R(14, 27), a = R(0, 6), at = u => [x + S(u * 5 + a) * h * .24 * u + h * .3 * u * u, h * S(u * 2.3) - 2, z + C(u * 4 + a) * h * .2 * u]; curl(b, x, z, h, a, 1.5);
+          for (let j = 1; j < 12; j++) { const q = at(j / 13); b.add(new T.ConeGeometry(.42, 2.8, 4), M(q[0], q[1] + .8, q[2], R(-1.4, 1.4), 0, R(-1.4, 1.4))); } } })) ],
+      [ ...[0, 1].map(k => G(b => { for (let i = 0; i < 4; i++) { const x = i * 7 - 10, h = R(15, 30) - k * 4; b.surf(10, 8, (u, v) => { const a = v * 2 * P, w = (2.6 - 1.9 * u) * (1 + .2 * S(u * 9 + i)); return [x + u * u * 11 + C(a) * w, h * u - 3, S(a) * w * .7 + i % 2 * 5]; }); } })),
+        G(b => { for (let i = 0; i < 7; i++) b.add(new T.IcosahedronGeometry(R(1.6, 4.4)), M(R(-13, 13), R(9, 27), R(-8, 8), r() * 3, r() * 3, 0, 1.6, .7, 1)); }) ],
+      [ ...[0, 1, 2].map(k => G(b => { for (let i = 0; i < 3 + k; i++) { const x = R(-11, 11), z = R(-6, 6), h = R(15, 30), t = R(-.2, .2), y = R(-1, 1); b.add(box(.7, h, h * .36), M(x, h * .4, z, t, y, t)); b.add(box(.3, h * .93, h * .3), M(x - .42 * C(y), h * .4, z + .42 * S(y), t, y, t), .32); } })) ],
+      [ G(b => { for (let i = 0; i < 7; i++) for (const s of [1, -1]) { const h = 17 - Math.abs(i - 3) * 2.2; b.tube(14, 6, u => [i * 5 - 15, h * S(u * 2.5) - 2, s * (h * .62 * S(u * 3.05) + .4)], u => 1.15 - .8 * u); } b.tube(20, 7, u => [38 * u - 19, 10.5 + 4.5 * S(u * P), 0], () => 1.1); }),
+        G(b => { for (const s of [1, -1]) b.tube(18, 8, u => [s * (5 + 9 * S(u * 2.7)), 27 * u - 3, 6 * u * u], u => 2.1 * (1 - u) + .12); }),
+        G(b => { for (let i = 0; i < 6; i++) { b.add(new T.CylinderGeometry(2.6 - i * .22, 2.9 - i * .22, 2.7, 9), M(S(i * 1.3) * .8, i * 3.2, 0, .1 * S(i), 0, .14 * C(i * 2))); } b.add(new T.SphereGeometry(3.4, 12, 9), M(9, 1, 3, 0, 0, 0, 1.3, 1, 1)); }) ],
+      [ G(b => { b.add(new T.CylinderGeometry(.6, 4.4, 36, 4), M(0, 14, 0, 0, .5, .05)); for (let i = 0; i < 5; i++) b.add(box(.5, 1.2, 2.6 - i * .35), M(-3.1 + i * .42, 5 + i * 4.6, .6, 0, .5, 0), 1); }),
+        G(b => { b.add(new T.TorusGeometry(12, 1.5, 7, 44, P * 1.55), M(0, 14, 0, 0, .5, -.6)); b.add(new T.TorusGeometry(12, .3, 6, 44, P * 1.55), M(-1.6, 14, 0, 0, .5, -.6), 1); }),
+        G(b => { for (let i = 0; i < 8; i++) { const h = R(7, 25); b.add(new T.CylinderGeometry(.2, R(1.4, 2.4), h, 4), M(R(-12, 12), h * .4, R(-8, 8), R(-.22, .22), r(), R(-.22, .22))); } }) ]
+    ];
+  }
+  // 꼭대기에 돋는 가시. 길을 가로막고, 끝이 붉게 달아 있다
+  function thorn() {
+    const r = SIM.rng(5), b = new B(), R = (a, c) => a + (c - a) * r();
+    for (let i = 0; i < 46; i++) { const x = R(-1, 1), z = (i / 45 * 2 - 1) * 15 + R(-.5, .5), h = R(2.2, 4.3) * (1 - .25 * Math.abs(x)), lx = R(-1.3, 1.3), lz = R(-1.2, 1.2);
+      b.tube(6, 5, u => [x * 5.6 + lx * u * u, h * u - .9, z + lz * u * u], u => .55 * (1 - u) + .015, u => [Math.pow(u, 1.7), 0]); }
+    return b.geo('aE', 1);
+  }
+  window.MODELS = { B, ray, BEASTS, props, props2, thorn };
 })();

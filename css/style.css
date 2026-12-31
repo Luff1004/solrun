@@ -23,6 +23,8 @@ header{position:absolute;top:calc(14px + var(--st));left:20px;right:14px;display
 #snd .m,#snd.off .w{display:none}#snd.off .m{display:inline}
 h1{position:absolute;top:13%;left:0;right:0;text-align:center;font-size:clamp(42px,13.4vw,68px);letter-spacing:-.02em;text-shadow:0 2px 30px #7a2a1a88;pointer-events:auto}
 #hB{position:absolute;top:calc(13% + clamp(52px,16.5vw,82px));width:100%;text-align:center;text-shadow:0 1px 8px #0006}
+#maps{position:absolute;left:0;right:0;top:calc(13% + clamp(52px,16.5vw,82px) + 34px);display:flex;justify-content:center;gap:6px}#maps button{min-width:84px;height:44px;border-radius:22px;padding:0 16px;font:400 13px "Krona One",sans-serif;background:#1c0a1e66;transition:background .2s}#maps button.on{background:var(--ink);color:var(--deep)}#maps svg{width:11px;height:14px;margin-left:7px;vertical-align:-2px;fill:currentColor;stroke:currentColor;stroke-width:2;display:none}#maps .lock{opacity:.75}#maps .lock svg{display:inline}
+.moon #sunb{background:linear-gradient(90deg,#6a5cff,#bcd0ff 60%,#fff)}
 nav{position:absolute;right:12px;top:31%;display:grid;gap:10px}nav .ic{width:62px;height:62px;border-radius:20px;background:#4a1430b0;align-content:center;font-size:13px;text-shadow:none}nav .ic svg{filter:none;width:28px;height:28px}nav .ic>i{top:-3px;right:-3px}
 .pick{position:absolute;left:8px;right:8px;bottom:calc(118px + var(--sb));display:grid;grid-template-columns:48px 1fr 48px;align-items:center;text-align:center}
 .pick h2{font-size:26px;margin-bottom:6px}.pick p{min-height:46px;font-size:16px;text-wrap:balance;text-shadow:0 1px 8px #0007}

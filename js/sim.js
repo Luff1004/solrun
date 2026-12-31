@@ -6,7 +6,14 @@
     { id: 'glacier',  name: 'GLACIER',  ko: '미끄러운 빙하',  L: [86, 124], A: [17, 24], g: 1,    slick: .62 },
     { id: 'obsidian', name: 'OBSIDIAN', ko: '숨 쉬는 화산',   L: [54, 82],  A: [13, 19], g: 1,    lift: 'vent' },
     { id: 'dream',    name: 'DREAM',    ko: '가벼운 꿈',      L: [84, 130], A: [15, 23], g: .72 },
-    { id: 'void',     name: 'VOID',     ko: '별 사이',        L: [52, 128], A: [10, 26], g: .9,   lift: 'ring' }
+    { id: 'void',     name: 'VOID',     ko: '별 사이',        L: [52, 128], A: [10, 26], g: .9,   lift: 'ring' },
+    // 두 번째 길: 달 쪽. 언덕이 짧고 높고, 꼭대기에 가시가 돋는다
+    { id: 'tide',   name: 'TIDE',   ko: '빛나는 밤바다',   L: [64, 96],  A: [14, 20], g: 1,    slick: .8 },
+    { id: 'briar',  name: 'BRIAR',  ko: '가시덤불',        L: [54, 82],  A: [14, 20], g: 1,    lift: 'vent' },
+    { id: 'gale',   name: 'GALE',   ko: '잠들지 않는 바람', L: [58, 104], A: [15, 23], g: 1.04, lift: 'wind' },
+    { id: 'mirror', name: 'MIRROR', ko: '거울 얼음',       L: [78, 120], A: [18, 27], g: 1,    slick: .5 },
+    { id: 'bone',   name: 'BONE',   ko: '거인이 누운 곳',   L: [50, 80],  A: [14, 21], g: 1.05, lift: 'ring' },
+    { id: 'umbra',  name: 'UMBRA',  ko: '달의 뒷면',       L: [50, 126], A: [13, 28], g: .95,  lift: 'vent' }
   ];
   const ZLEN = 1300, G = 28, PRESS = 3.1, FLARE_AT = 5;
 
@@ -16,20 +23,20 @@
       t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
   }
   const sm = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
-  const BEND = [.62, .8, .85, 1, .95, 1.1];   // 구역마다 휘는 정도
+  const BEND = [.62, .8, .85, 1, .95, 1.1, .8, .92, 1, 1, 1.1, 1.2];   // 구역마다 휘는 정도
   const zoneAt = x => Math.max(0, Math.floor(x / ZLEN));
-  const zoneDef = i => ZONES[i % ZONES.length];
+  const zoneDef = (i, m) => ZONES[(m ? 6 : 0) + i % 6];
 
   class Terrain {
-    constructor(seed) {
-      this.r = rng(seed);
+    constructor(seed, map) {
+      this.map = map ? 1 : 0; this.r = rng(seed);
       this.p = [{ x: -400, y: 0 }, { x: -34, y: 0 }, { x: 0, y: 15 }];   // 꼭대기에서 출발
       this.up = false; this.f1 = seed % 97; this.f2 = seed % 61;
       this.hint = 0;
     }
     grow(x) {
       while (this.p[this.p.length - 1].x < x + 10) {
-        const q = this.p[this.p.length - 1], z = zoneDef(zoneAt(q.x)), r = this.r;
+        const q = this.p[this.p.length - 1], z = zoneDef(zoneAt(q.x), this.map), r = this.r;
         const half = (z.L[0] + (z.L[1] - z.L[0]) * r()) / 2, amp = z.A[0] + (z.A[1] - z.A[0]) * r();
         const k = Math.min(1, half * 2 / 74);   // 짧은 언덕이 너무 가팔라지지 않게
         this.p.push({ x: q.x + half, y: this.up ? q.y + amp * k : Math.min(q.y - 7, -1.5 + 3 * r()) });
@@ -49,7 +56,7 @@
     // 길의 좌우 위치. 해가 있는 +x 쪽으로 가면서 롤러코스터처럼 휜다
     c(x) {
       if (x < 40) return 0;
-      const z = x / ZLEN, i = Math.floor(z), k = BEND[i % 6] + (BEND[(i + 1) % 6] - BEND[i % 6]) * sm(.8, 1, z - i);
+      const z = x / ZLEN, i = Math.floor(z), o = this.map * 6, k = BEND[o + i % 6] + (BEND[o + (i + 1) % 6] - BEND[o + i % 6]) * sm(.8, 1, z - i);
       return sm(40, 300, x) * k * (24 * Math.sin(x / 66 + this.f1) * (.62 + .38 * Math.sin(x / 390 + this.f2)) + 20 * Math.sin(x / 150 + this.f2));
     }
     c1(x) { return (this.c(x + 1) - this.c(x - 1)) / 2; }
@@ -63,13 +70,13 @@
   // cfg: wing, weight, sun, magnet (0~8), ray(id), pal(짐승 id), known(만난 짐승 목록)
   class Run {
     constructor(seed, cfg) {
-      this.cfg = cfg = Object.assign({ wing: 0, weight: 0, sun: 0, magnet: 0, ray: 'sol', pal: '', known: [] }, cfg);
-      this.t = new Terrain(seed); this.r = rng(seed ^ 0x51ab);
+      this.cfg = cfg = Object.assign({ wing: 0, weight: 0, sun: 0, magnet: 0, ray: 'sol', pal: '', known: [], map: 0 }, cfg);
+      this.map = cfg.map ? 1 : 0; this.thorns = []; this.guard = cfg.ray === 'koi' ? 3 : 0; this.t = new Terrain(seed, this.map); this.r = rng(seed ^ 0x51ab);
       this.x = 0; this.y = this.t.h(0); this.vx = 27; this.vy = 0; this.time = 0;
       this.ground = true; this.air = 0; this.apex = 0;
       this.sunMax = 36 + cfg.sun * 1.5; this.sun = this.sunMax;
       this.combo = 0; this.flare = false; this.light = 0; this.zone = 0;
-      this.stat = { perfect: 0, bestCombo: 0, flares: 0, height: 0, shards: 0, pops: 0, rails: 0, top: 0, beasts: 0 };
+      this.stat = { perfect: 0, bestCombo: 0, flares: 0, height: 0, shards: 0, pops: 0, rails: 0, top: 0, beasts: 0, leaps: 0, ouch: 0 };
       this.items = []; this.lifts = []; this.beasts = []; this.doors = []; this.rails = []; this.rail = null; this.held = 0; this.popAt = -99; this.made = 0; this.zmade = -1;
       this.ev = []; this.over = false; this.saved = cfg.pal === 'medusa'; this.shield = 1; this.nextEye = 0;
       this.carry = cfg.pal === 'cetus' ? 800 : 0;
@@ -86,7 +93,8 @@
       for (; this.made < T.p.length - 3; this.made++) {
         const a = T.p[this.made], b = T.p[this.made + 1];
         if (a.x < 40) continue;
-        const w = b.x - a.x, down = b.y < a.y, zi = zoneAt(a.x), z = zoneDef(zi);
+        const w = b.x - a.x, down = b.y < a.y, zi = zoneAt(a.x), z = zoneDef(zi, this.map);
+        if (this.map && !down && a.x > 240 && r() < Math.min(.8, .42 + zi * .07) && !this.rails.some(o => b.x > o.x0 - 14 && b.x < o.x1 + 20)) { if (!this.lastTh || b.x - this.lastTh > 175 - Math.min(75, zi * 14)) { this.lastTh = b.x; this.thorns.push({ x: b.x + 4, w: 3.6 + Math.min(1.8, zi * .3), s: r() }); } }
         if (down && r() < .34) for (let i = 0; i < 6; i++) { const x = a.x + w * (.22 + i * .1); this.items.push({ x, y: T.h(x) + 1.5 }); }
         if (!down && r() < .5) {            // 날아오르는 길을 따라 놓인 빛
           const x0 = a.x + w * .55, s = T.d(x0), n = Math.hypot(1, s), v = 43 + 12 * r(), g = this.g0 * z.g;
@@ -109,25 +117,25 @@
       }
       const back = this.x - 60, keep = o => o.x > back;
       if (this.items.length && this.items[0].x < back - 60) this.items = this.items.filter(keep);
-      this.lifts = this.lifts.filter(keep); this.beasts = this.beasts.filter(o => o.x > this.x - 160); this.doors = this.doors.filter(keep); this.rails = this.rails.filter(o => o.x1 > this.x - 90);
+      this.lifts = this.lifts.filter(keep); this.beasts = this.beasts.filter(o => o.x > this.x - 160); this.doors = this.doors.filter(keep); this.thorns = this.thorns.filter(keep); this.rails = this.rails.filter(o => o.x1 > this.x - 90);
     }
     // 비틀림 레일: 꼭대기에서 올라타 축을 감아 돈다
     addRail(x) {
       const T = this.t, a = this.crest(x), turns = zoneAt(x) > 1 && this.r() < .6 ? 2 : 1, len = turns > 1 ? 280 : 190, x0 = a.x, x1 = x0 + len; T.grow(x1 + 200);
       const o = { x0, x1, y0: a.y, y1: T.h(x1) + 17, lift: 14, turn: (this.r() < .5 ? -1 : 1) * turns };
       for (let n = 0; n < 20; n++) { let ok = true; for (let t = .2; t < 1; t += .04) if (this.railY(o, x0 + len * t) - T.h(x0 + len * t) < 17) ok = false; if (ok) break; o.lift += 2.5; }
-      this.rails.push(o); this.lifts = this.lifts.filter(l => l.x < x0 - 12 || l.x > x1); this.items = this.items.filter(q => q.x < x0 || q.x > x1 + 5);
+      this.rails.push(o); this.thorns = this.thorns.filter(q => q.x < x0 - 14 || q.x > x1 + 20); this.lifts = this.lifts.filter(l => l.x < x0 - 12 || l.x > x1); this.items = this.items.filter(q => q.x < x0 || q.x > x1 + 5);
       for (let i = 0; i < 14 * turns; i++) { const q = x0 + len * (.12 + i * .81 / 14 / turns); this.items.push({ x: q, rail: o }); }
     }
     railY(o, x) { const t = (x - o.x0) / (o.x1 - o.x0); return o.y0 + (o.y1 - o.y0) * sm(0, 1, t) + o.lift * Math.sin(Math.PI * Math.pow(Math.max(0, Math.min(1, t)), .75)); }
     railA(o, x) { return o.turn * 2 * Math.PI * sm(.1, .92, (x - o.x0) / (o.x1 - o.x0)); }
     railR(o, x) { const t = (x - o.x0) / (o.x1 - o.x0); return 6.5 * sm(0, .16, t) * sm(1, .9, t); }
-    pq() { return .31 - Math.min(.1, this.zone * .013); }      // 완벽한 착지로 치는 폭. 멀리 갈수록 좁다
+    pq() { return .31 - Math.min(.1, this.zone * .013) - this.map * .035; }      // 완벽한 착지로 치는 폭. 멀리 갈수록 좁다
     crest(x) { this.t.grow(x + 400); const p = this.t.p; let i = p.findIndex(q => q.x > x); if (p[i].y < p[i + 1].y) i++; return p[i]; }
 
     step(dt, hold) {
       if (this.over) return;
-      const T = this.t, c = this.cfg, zi = zoneAt(this.x), z = zoneDef(zi);
+      const T = this.t, c = this.cfg, zi = zoneAt(this.x), z = zoneDef(zi, this.map);
       this.time += dt;
 
       if (this.carry > 0) {               // 고래가 태워 주는 구간
@@ -171,7 +179,12 @@
       this.stat.top = Math.max(this.stat.top, this.rail ? this.vx : Math.hypot(this.vx, this.vy));
 
       if (!this.rail && this.carry <= 0) for (const o of this.rails) if (!o.on && this.x >= o.x0 && this.x < o.x0 + 26) {
-        o.on = 1; const d = this.y - this.railY(o, this.x); if (d < 17) { this.rail = o; this.off = d; this.railV = Math.hypot(this.vx, this.vy); this.stat.rails++; this.emit('rail', { o }); } }
+        o.on = 1; const d = this.y - this.railY(o, this.x); if (d < 17) { this.rail = o; this.off = d; this.railV = Math.hypot(this.vx, this.vy); this.stat.rails++; if (c.ray === 'abyss') this.sun = Math.min(this.sunMax, this.sun + 5); this.emit('rail', { o }); } }
+      for (const o of this.thorns) if (!o.hit) {
+        if (this.x > o.x + o.w) { o.hit = 2; if (!this.rail && this.carry <= 0) { this.stat.leaps++; this.light += 2; this.sun = Math.min(this.sunMax, this.sun + .5); this.emit('leap'); } }
+        else if (this.x > o.x - o.w && !this.rail && this.carry <= 0 && this.y - T.h(this.x) < .7) { o.hit = 1;
+          if (this.guard > 0) { this.guard--; this.vy = Math.max(this.vy, 9); this.y += .2; this.ground = false; this.emit('shield'); }
+          else { this.stat.ouch++; this.vx *= .74; this.vy = 8; this.y += .2; this.ground = false; this.air = 0; this.sun -= 2.5; this.combo = 0; if (this.flare) this.emit('flareoff'); this.flare = false; this.emit('thorn'); } } }
       const mag = this.magnet, m2 = mag * mag;
       for (const o of this.items) {
         if (o.got || o.x > this.x + mag + 2) continue;
@@ -191,9 +204,9 @@
         d.on = 1; const y = this.y - T.h(this.x); this.x = Math.floor(this.x) + 500; this.t.grow(this.x + 520); this.y = T.h(this.x) + Math.max(8, y); this.emit('door'); break; }
 
       const nz = zoneAt(this.x);
-      if (nz > this.zone) { this.zone = nz; this.shield = 1; this.sun = Math.min(this.sunMax, this.sun + Math.max(7, 19 - nz * 1.5)); this.emit('zone', { i: nz }); }
+      if (nz > this.zone) { this.zone = nz; this.shield = 1; this.sun = Math.min(this.sunMax, this.sun + Math.max(7, 19 - this.map * 2 - nz * 1.5)); this.emit('zone', { i: nz }); }
 
-      let drain = 1 + Math.min(2.6, .13 * nz); if (this.flare) drain *= .5; if (this.carry > 0 || this.rail) drain = 0;
+      let drain = this.map ? 1.04 + Math.min(2.8, .145 * nz) : 1 + Math.min(2.6, .13 * nz); if (this.flare) drain *= .5; if (this.carry > 0 || this.rail) drain = 0;
       if (c.ray === 'eclipse') drain *= 1.25;
       this.sun -= drain * dt;
       if (this.sun <= 0) {
@@ -208,7 +221,7 @@
         this.combo++; this.stat.perfect++; this.stat.bestCombo = Math.max(this.stat.bestCombo, this.combo);
         const v = Math.min(92, this.sp0 + 2.5 + Math.min(this.combo, 6) * .6); this.vx = v / n; this.vy = v * s / n;   // 부딪힌 만큼의 속도도 돌려준다
         this.sun = Math.min(this.sunMax, this.sun + (this.cfg.ray === 'ember' ? 2 : .8));
-        this.light += Math.min(this.combo, 8);
+        this.light += Math.min(this.combo, 8) + (this.cfg.ray === 'luna' ? 5 : 0);
         this.emit('perfect', { n: this.combo });
         if (!this.flare && this.combo >= this.flareAt) { this.flare = true; this.stat.flares++; this.emit('flare'); }
       } else if (long && q > .46) {
@@ -220,7 +233,7 @@
     }
     // 지금 이대로 떨어지면 어디에 어떻게 닿는가
     predict(hold) {
-      const T = this.t, g = (hold ? this.gp : this.g0) * zoneDef(this.zone).g, dt = 1 / 40; let x = this.x, y = this.y, vx = this.vx, vy = this.vy;
+      const T = this.t, g = (hold ? this.gp : this.g0) * zoneDef(this.zone, this.map).g, dt = 1 / 40; let x = this.x, y = this.y, vx = this.vx, vy = this.vy;
       for (let i = 0; i < 180; i++) {
         vy -= g * dt; x += vx * dt; y += vy * dt;
         if (y <= T.h(x)) { const s = T.d(x), n = Math.hypot(1, s); return { x, q: Math.max(0, -(-s * vx + vy) / n) / Math.hypot(vx, vy), s, t: i * dt }; }
