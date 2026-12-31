@@ -45,6 +45,10 @@ button.big{height:58px;border-radius:29px;background:var(--sun);color:var(--deep
 #pop.go{animation:po .95s cubic-bezier(.2,1.4,.4,1)}#pop.big.go{animation-duration:1.7s}@keyframes po{0%{opacity:0;transform:scale(.6)}18%,60%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-26px)}}
 #cine{bottom:19%;padding:0 26px}#cine b{display:block;font-size:clamp(38px,13vw,64px);text-shadow:0 2px 26px #000a}#cine span{display:block;margin-top:10px;font-size:18px;text-shadow:0 1px 10px #000c}
 .cine #cine{animation:ci 3.4s ease-out both}@keyframes ci{0%,12%{opacity:0;transform:translateY(24px)}26%,88%{opacity:1;transform:none}100%{opacity:0}}.cine #hud{opacity:0}
+#say{text-wrap:balance;position:fixed;left:24px;right:24px;bottom:calc(17% + var(--sb));text-align:center;font:400 clamp(17px,5vw,24px)/1.4 "Krona One",sans-serif;text-shadow:0 2px 16px #000a,0 0 3px #0006;pointer-events:none;opacity:0;transition:opacity .6s}#say.on{opacity:1}
+#skip{position:fixed;left:0;right:0;bottom:calc(30px + var(--sb));text-align:center;font-size:14px;opacity:0;pointer-events:none;transition:opacity .4s;text-shadow:0 1px 8px #0008}[data-mode=intro] #skip{opacity:.75}
+[data-mode=home] #say,[data-mode=over] #say,.paused #say{visibility:hidden}[data-mode=intro] #zone,[data-mode=intro] #pop,[data-mode=finale] #zone,[data-mode=finale] #pop,[data-mode=finale] #toast{visibility:hidden}
+#tale{margin-top:16px;padding-top:14px;border-top:1px solid #fff2}#tl{white-space:pre-line;font-size:15px;line-height:1.7}#re{margin-top:6px;height:44px;font-size:15px;color:var(--sun)}
 #toast{position:fixed;z-index:6;left:50%;top:calc(112px + var(--st));translate:-50% -20px;opacity:0;transition:.3s;pointer-events:none;width:max-content;max-width:88vw;padding:9px 18px 10px;border-radius:14px;background:var(--ink);color:var(--deep);text-align:center;font-size:15px}#toast.on{opacity:1;translate:-50% 0}#toast b{display:block;font-size:13px;color:#b8371c}
 
 #over{display:flex;flex-direction:column;justify-content:center;padding:calc(20px + var(--st)) 24px calc(24px + var(--sb));text-align:center}

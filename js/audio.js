@@ -46,5 +46,5 @@
     rail() { thump(.45, 140); [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].forEach(i => bell(deg(i, 12), .06, .5, i * .2)); if (ac) tone(90, ac.currentTime, 2.4, .1, 'sawtooth', .5, 360); },
     flare() { [0, 2, 4, 5, 7, 9].forEach((d, i) => bell(deg(d), .14, 1.6, i * .055)); thump(.6, 160); }, zone() { [0, 4, 7, 9].forEach((d, i) => bell(deg(d, 12), .17, 3, i * .13)); thump(.5, 100); },
     beast() { if (!ac) return; const t = ac.currentTime, z = ROOT[zone]; tone(hz(z), t, 2.6, .2, 'sine', 1.4, hz(z + 7)); tone(hz(z + 12), t + .3, 2.4, .1, 'triangle', 1.4, hz(z + 19)); [0, 2, 4, 7, 9, 11].forEach((d, i) => bell(deg(d, 24), .08, 2.6, .5 + i * .16)); },
-    over() { [7, 5, 4, 2, 0].forEach((d, i) => bell(deg(d, 12), .13, 2.6, i * .24)); }, ui() { bell(deg(4, 36), .05, .25); }, buy() { [0, 4, 7].forEach((d, i) => bell(deg(d, 36), .1, .9, i * .07)); }, no() { thump(.2, 80); } };
+    over() { [7, 5, 4, 2, 0].forEach((d, i) => bell(deg(d, 12), .13, 2.6, i * .24)); }, mom(o = 24, v = .11) { [4, 2, 5].forEach((d, i) => bell(deg(d, o), v, 2.6, i * .34)); }, ui() { bell(deg(4, 36), .05, .25); }, buy() { [0, 4, 7].forEach((d, i) => bell(deg(d, 36), .1, .9, i * .07)); }, no() { thump(.2, 80); } };
 })();
