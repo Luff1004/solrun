@@ -10,7 +10,7 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Krona+One&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="css/style.css?v=12">
+<link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body data-mode="home">
 <canvas id="cv" aria-label="게임 화면"></canvas>
@@ -26,6 +26,7 @@
     <button id="bDex" class="ic"><svg viewBox="0 0 32 32"><path d="M3 15c4-7 12-9 18-5 2 1 4 1 7-2-1 5 0 8 1 11-3-2-5-3-7-2-6 5-15 5-19-2z"/><path d="M10 14v.1M8 25c5 3 11 3 16 0" fill="none"/></svg><span>하늘</span></button>
     <button id="bQ" class="ic"><svg viewBox="0 0 32 32"><path d="M8 3h16v26l-8-6-8 6z"/><path d="M12 10h8M12 15h5" fill="none" class="k"/></svg><span>의뢰</span></button>
   </nav>
+  <button id="b2" class="ic"><svg viewBox="0 0 32 32"><path d="M3 9c5-5 11-5 15-2l8 1-7 5c-6 3-12 2-16-4zM6 23c5-5 11-5 15-2l8 1-7 5c-6 3-12 2-16-4z"/></svg><span>둘이서</span></button>
   <div class="pick"><button data-t="-1" class="ar" aria-label="이전"><svg viewBox="0 0 20 32"><path d="M16 4L5 16l11 12"/></svg></button><div><h2 id="rn"></h2><p id="rd"></p><div id="dots" class="dots"></div></div><button data-t="1" class="ar" aria-label="다음"><svg viewBox="0 0 20 32"><path d="M4 4l11 12L4 28"/></svg></button></div>
   <button id="go">눌러서 출발</button><button id="buy" class="big" hidden></button>
 </section>
@@ -58,9 +59,11 @@
   <section id="sm"><header><h2>길 고르기</h2><div class="lt"><b id="mn"></b></div><button class="x ic" aria-label="닫기"><svg viewBox="0 0 32 32"><path d="M8 8l16 16M24 8L8 24" fill="none"/></svg></button></header><div id="ml"></div></section>
   <section id="sq"><header><h2>의뢰</h2><div class="lt"><b id="qn"></b></div><button class="x ic" aria-label="닫기"><svg viewBox="0 0 32 32"><path d="M8 8l16 16M24 8L8 24" fill="none"/></svg></button></header><ul id="ql" class="ql"></ul><p id="qr"></p><div id="tale"><p id="tl" lang="en"></p><button id="re">첫 장면 다시 보기</button></div></section>
 </div>
+<section id="duel"><div class="half"><em></em><b></b><span></span></div><div class="half"><em></em><b></b><span></span></div>
+  <div id="dtr"><i></i><i></i></div><button id="dbt" class="ic" aria-label="멈춤"><svg class="p" viewBox="0 0 32 32"><path d="M10 7h4v18h-4zM18 7h4v18h-4z"/></svg><svg class="h" viewBox="0 0 32 32"><path d="M4 15L16 4l12 11v13h-8v-8h-8v8H4z"/></svg></button></section>
 <section id="pause"><h2>멈춤</h2><button id="res" class="big">계속 달리기</button><button id="camb"></button><button id="quit">그만두고 처음으로</button></section>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="js/gfx.js?v=12"></script><script src="js/worlds.js?v=12"></script><script src="js/acts.js?v=12"></script><script src="js/sim.js?v=12"></script><script src="js/look0.js?v=12"></script><script src="js/look.js?v=12"></script><script src="js/models.js?v=12"></script><script src="js/audio.js?v=12"></script><script src="js/forge.js?v=12"></script><script src="js/stage.js?v=12"></script><script src="js/main.js?v=12"></script>
+<script src="js/gfx.js?v=13"></script><script src="js/worlds.js?v=13"></script><script src="js/acts.js?v=13"></script><script src="js/sim.js?v=13"></script><script src="js/look0.js?v=13"></script><script src="js/look.js?v=13"></script><script src="js/models.js?v=13"></script><script src="js/audio.js?v=13"></script><script src="js/forge.js?v=13"></script><script src="js/stage.js?v=13"></script><script src="js/main.js?v=13"></script>
 </body>
 </html>

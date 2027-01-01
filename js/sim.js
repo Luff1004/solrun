@@ -32,7 +32,7 @@
   const MAPS = [{ off: 0, n: 6 }, { off: 6, n: 6 }]; W.forEach(w => { MAPS.push({ off: ZONES.length, n: w.zones.length, w }); w.zones.forEach(z => ZONES.push(z)); });
   const zoneDef = (i, m) => ZONES[MAPS[m].off + i % MAPS[m].n];
   // 특별한 구간이 놓이는 자리. 어느 길이든 한 판에 한 번, 둘째 구역에서만. 나머지는 모두 활강이다
-  function span(x, m) { return m > 1 && x >= ZLEN && x < 2 * ZLEN ? { x0: ZLEN + 20, x1: ZLEN + 1260, lv: 0 } : null; }
+  function span(x, m) { return m > 1 && !api.plain && x >= ZLEN && x < 2 * ZLEN ? { x0: ZLEN + 20, x1: ZLEN + 1260, lv: 0 } : null; }
   const near = (x, m, a, b) => { for (const q of [x - b, x, x + a]) { const s = span(q, m); if (s && x > s.x0 - a && x < s.x1 + b) return true; } return false; };   // 앞으로 a, 뒤로 b 만큼 여유를 둔 자리
 
   class Terrain {
@@ -84,7 +84,7 @@
       this.map = cfg.map || 0; this.w = MAPS[this.map].w; const rk = this.rk = (W.find(w => w.ray.id === cfg.ray) || { ray: { k: {} } }).ray.k;
       this.thorns = []; this.act = null; this.guard = cfg.ray === 'koi' ? 3 : rk.guard || 0; this.t = new Terrain(seed, this.map); this.r = rng(seed ^ 0x51ab);
       this.x = 0; this.y = this.t.h(0); this.vx = 27; this.vy = 0; this.time = 0;
-      this.ground = true; this.air = 0; this.apex = 0;
+      this.ground = true; this.air = 0; this.apex = 0; this.seed = seed;
       this.sunMax = 36 + cfg.sun * 1.5 + (rk.sun || 0); this.sun = this.sunMax;
       this.combo = 0; this.flare = false; this.light = 0; this.zone = 0;
       this.stat = { perfect: 0, bestCombo: 0, flares: 0, height: 0, shards: 0, pops: 0, rails: 0, top: 0, beasts: 0, leaps: 0, ouch: 0, dodges: 0, acts: 0 };
@@ -99,10 +99,10 @@
     }
     emit(k, d) { this.ev.push(Object.assign({ k }, d)); }
     populate() {
-      const T = this.t, r = this.r;
+      const T = this.t, r = () => this.r(), duel = this.cfg.duel;   // 둘이 달릴 때는 속도가 달라도 같은 자리에 같은 것이 놓이게 자리마다 주사위를 새로 잡는다
       T.grow(this.x + 520);
       for (; this.made < T.p.length - 3 && T.p[this.made + 1].x < this.x + 520; this.made++) {   // 여기서 T.h를 부르면 땅이 더 자라므로, 거리로도 막아야 끝없이 불어나지 않는다
-        const a = T.p[this.made], b = T.p[this.made + 1];
+        const a = T.p[this.made], b = T.p[this.made + 1]; if (duel) this.r = rng(this.seed + this.made * 9973);
         if (a.x < 40 || this.map > 1 && (near(a.x, this.map, 60, 30) || near(b.x, this.map, 60, 30))) continue;
         const w = b.x - a.x, down = b.y < a.y, zi = zoneAt(a.x), z = zoneDef(zi, this.map);
         if (this.map && !down && a.x > 240 && r() < (this.w ? Math.min(.88, this.w.th + zi * .05) : Math.min(.8, .42 + zi * .07)) && !this.rails.some(o => b.x > o.x0 - 14 && b.x < o.x1 + 20)) { if (!this.lastTh || b.x - this.lastTh > 175 - Math.min(75, zi * 14 + (this.w ? 6 + this.map * 2.6 : 0))) { this.lastTh = b.x; this.trap(b, zi, a); } }
@@ -120,9 +120,9 @@
       }
       const zi = zoneAt(this.x + 500);
       while (this.zmade < zi) {
-        const k = ++this.zmade, bz = (this.w ? k + this.map : k) % 6, id = ZONES[bz].id, cr = this.crest(k * ZLEN + ZLEN * (.45 + .25 * r()));
+        const k = ++this.zmade; if (duel) this.r = rng(this.seed ^ k * 7919 + 77); const bz = (this.w ? k + this.map : k) % 6, id = ZONES[bz].id, cr = this.crest(k * ZLEN + ZLEN * (.45 + .25 * r()));
         const met = this.cfg.known.includes(id);
-        if (!(this.map > 1 && near(cr.x + 14, this.map, 120, 60)) && r() < (met ? .4 : .85)) this.beasts.push({ zone: bz, x: cr.x + 14, y: cr.y + 13.5 + 3.5 * r() });
+        if (!(this.map > 1 && near(cr.x + 14, this.map, 120, 60)) && !duel && r() < (met ? .4 : .85)) this.beasts.push({ zone: bz, x: cr.x + 14, y: cr.y + 13.5 + 3.5 * r() });
         this.addRail(k * ZLEN + (k ? 180 + 160 * r() : 330)); if (k > 1) this.addRail(k * ZLEN + 860 + 160 * r());
         if (this.cfg.pal === 'door') { const c = this.crest(k * ZLEN + 330 + 200 * r()); if (!(this.map > 1 && near(c.x, this.map, 30, 30))) this.doors.push({ x: c.x + 10, y: c.y + 9 }); }
       }
@@ -278,6 +278,6 @@
       return null;
     }
   }
-  const api = { ZONES, MAPS, ZLEN, Terrain, Run, zoneAt, zoneDef, rng, span, TRAPS };
+  const api = { ZONES, MAPS, ZLEN, Terrain, Run, zoneAt, zoneDef, rng, span, TRAPS, plain: false };   // plain: 특별한 구간 없이 활강만
   if (typeof module !== 'undefined') module.exports = api; else root.SIM = api;
 })(this);

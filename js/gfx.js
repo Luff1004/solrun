@@ -48,23 +48,25 @@
     shMat = new T.ShaderMaterial({ side: T.DoubleSide, vertexShader: 'varying float z;void main(){vec4 p=vec4(position,1.);\n#ifdef USE_INSTANCING\np=instanceMatrix*p;\n#endif\ngl_Position=projectionMatrix*modelViewMatrix*p;z=gl_Position.z*.5+.5;}', fragmentShader: 'varying float z;void main(){vec3 e=fract(z*vec3(1.,255.,65025.));e-=e.yzz*vec3(1./255.,1./255.,0.);gl_FragColor=vec4(e,1.);}' }); }
   function size(w, h) { w = Math.max(2, Math.floor(w)); h = Math.max(2, Math.floor(h)); if (w === W && h === H && flat === wasFlat) return; wasFlat = flat; W = w; H = h; if (main) main.dispose(); bl.forEach(b => b.forEach(r => r.dispose())); main = rt(w, h, true); bl = []; if (flat) return; let a = w, b = h; for (let i = 0; i < 5; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); bl.push([rt(a, b), rt(a, b)]); } }
   const go = (m, t) => { quad.material = m; gl.setRenderTarget(t); gl.render(qs, qc); };
+  // port가 있으면 화면의 그 자리에만 내보낸다 (둘이 달릴 때)
+  let port = null; const out = m => { if (port) { gl.setViewport(...port); gl.setScissor(...port); gl.setScissorTest(true); } go(m, null); if (port) gl.setScissorTest(false); };
   const c0 = new T.Color();
   function shadow(x, y, z) { shCam.position.set(x, y, z).addScaledVector(sun, 120); shCam.up.set(1, 0, 0); shCam.lookAt(x, y, z); shCam.updateMatrixWorld(); // 그림자가 떨지 않게 격자에 맞춘다
     shCam.updateProjectionMatrix(); UN.uShM.value.multiplyMatrices(shCam.projectionMatrix, shCam.matrixWorldInverse); const e = UN.uShM.value.elements, s = 512; e[12] = Math.round(e[12] * s) / s; e[13] = Math.round(e[13] * s) / s;
     gl.getClearColor(c0); const al = gl.getClearAlpha(); gl.setClearColor(0xffffff, 1); scene.overrideMaterial = shMat; UN.uShOn.value = 0; gl.setRenderTarget(sh); gl.clear(); gl.render(scene, shCam); scene.overrideMaterial = null; gl.setClearColor(c0, al); UN.uShOn.value = 1; }
   function render(cam, tm, at, k, ex) {
-    if (flat) { UN.uShOn.value = 0; gl.setRenderTarget(main); gl.render(scene, cam); P.copy.uniforms.a.value = main.texture; go(P.copy, null); return; }
-    if (!at) UN.uShOn.value = 0; else if (!UN.uShOn.value || fr++ & 1) shadow(at[0], at[1], at[2]);
+    if (flat) { UN.uShOn.value = 0; gl.setRenderTarget(main); gl.render(scene, cam); P.copy.uniforms.a.value = main.texture; out(P.copy); return; }
+    if (!at) UN.uShOn.value = 0; else if (at === 1) ; else if (!UN.uShOn.value || at[3] || fr++ & 1) shadow(at[0], at[1], at[2]);
     gl.setRenderTarget(main); gl.render(scene, cam);
     const N = UN.uQ.value > .6 ? 5 : 4; P.hi.uniforms.a.value = main.texture; P.hi.uniforms.p.value.set(1 / W, 1 / H); go(P.hi, bl[0][0]);
     for (let i = 1; i < N; i++) { P.dn.uniforms.a.value = bl[i - 1][0].texture; P.dn.uniforms.p.value.set(1 / bl[i - 1][0].width, 1 / bl[i - 1][0].height); go(P.dn, bl[i][0]); }
     let a = bl[N - 1][0]; for (let i = N - 2; i >= 0; i--) { const q = P.up.uniforms; q.a.value = a.texture; q.b.value = bl[i][0].texture; q.p.value.set(.5 / a.width, .5 / a.height); go(P.up, bl[i][1]); a = bl[i][1]; }
-    const o = P.out.uniforms; o.a.value = main.texture; o.b.value = a.texture; o.t.value = tm % 1; o.ex.value = ex || 1; o.k.value = k || .36; go(P.out, null);
+    const o = P.out.uniforms; o.a.value = main.texture; o.b.value = a.texture; o.t.value = tm % 1; o.ex.value = ex || 1; o.k.value = k || .36; out(P.out);
   }
   // 처음 보일 때 멈칫하지 않게 물체 하나를 아주 작은 화면에 미리 그려 둔다
   let tiny = null;
   function warm(o, cam) { if (!tiny) tiny = rt(4, 4); const v = o.visible, f = o.frustumCulled, kids = o.children, t = gl.getRenderTarget(); o.visible = true; o.frustumCulled = false; o.children = []; gl.setRenderTarget(tiny); gl.render(o, cam); gl.setRenderTarget(t); o.visible = v; o.frustumCulled = f; o.children = kids; }
-  window.GFX = { warm, set flat(v) { flat = v; }, U: UN, COM, init, size, render, sun, fbm, vn, get hdr() { return hdr; },
+  window.GFX = { warm, set flat(v) { flat = v; }, set port(v) { port = v; }, U: UN, COM, init, size, render, sun, fbm, vn, get hdr() { return hdr; },
     reset() { ln = 0; for (let i = 0; i < LN; i++) { lc[i].set(0, 0, 0); lp[i].set(0, -9999, 0, 1); } },
     // 점 조명 하나. 한 장면에 넷까지, 먼저 부른 것이 남는다
     light(x, y, z, r, c, k = 1) { if (ln >= LN) return; lp[ln].set(x, y, z, r); lc[ln++].set(c[0] * k, c[1] * k, c[2] * k); },
