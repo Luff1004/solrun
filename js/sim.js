@@ -36,11 +36,11 @@
   function span(x, m) { return m > 1 && !api.plain && x >= ZLEN && x < 2 * ZLEN ? { x0: ZLEN + 20, x1: ZLEN + 1260, lv: 0 } : null; }
   const near = (x, m, a, b) => { for (const q of [x - b, x, x + a]) { const s = span(q, m); if (s && x > s.x0 - a && x < s.x1 + b) return true; } return false; };   // 앞으로 a, 뒤로 b 만큼 여유를 둔 자리
 
-  const CLIFF = 26;
+  const coast = d => d > 40 ? Math.min(1, (d - 40) / 38) : 0;   // 40도를 넘으면 점점 롤러코스터가 된다. 78도에서 1
   class Terrain {
     constructor(seed, map, deg) {   // deg: 비탈에서 가장 가파른 곳의 각도. 둘이서 달릴 때만 정한다
-      this.map = map || 0; this.tan = deg === undefined ? 0 : Math.max(.002, Math.tan(deg * Math.PI / 180)); this.r = rng(seed);
-      this.p = [{ x: -400, y: 0 }, { x: -34, y: 0 }, { x: 0, y: this.tan ? Math.min(15, this.tan * 21) : 15 }];   // 꼭대기에서 출발
+      this.map = map || 0; this.tan = deg === undefined ? 0 : Math.max(.002, Math.tan(deg * Math.PI / 180)); const S = coast(deg); this.top = 26 + 74 * S; this.long = 1 + .35 * S; this.r = rng(seed);
+      this.p = [{ x: -400, y: 0 }, { x: -34 - 30 * S, y: 0 }, { x: 0, y: this.tan ? Math.min(15 + 85 * S, this.tan * 21) : 15 }];   // 꼭대기에서 출발
       this.up = false; this.f1 = seed % 97; this.f2 = seed % 61;
       this.hint = 0;
     }
@@ -48,10 +48,10 @@
       while (this.p[this.p.length - 1].x < x + 10) {
         const q = this.p[this.p.length - 1], z = zoneDef(zoneAt(q.x), this.map), r = this.r;
         if (near(q.x, this.map, 70, 0)) { const e = span(q.x + 70, this.map) || span(q.x, this.map); this.p.push({ x: q.x < e.x0 - 5 ? e.x0 : Math.min(q.x + 60, Math.max(q.x + 20, e.x1)), y: 0 }); this.up = true; continue; }
-        let half = (z.L[0] + (z.L[1] - z.L[0]) * r()) / 2; const amp = z.A[0] + (z.A[1] - z.A[0]) * r();
-        if (this.tan) {   // 언덕이 너무 높아질 만큼 가파르면 높이는 묶고 가운데만 절벽으로 세운다
+        let half = (z.L[0] + (z.L[1] - z.L[0]) * r()) / 2 * (this.tan ? this.long : 1); const amp = z.A[0] + (z.A[1] - z.A[0]) * r();
+        if (this.tan) {   // 가파를수록 높고 길게. 그래도 각도가 모자라면 가운데를 더 세운다
           if (!this.up) half = Math.max(half, Math.min(70, q.y * Math.PI / 2 / this.tan));
-          const y = this.up ? q.y + Math.min(this.tan * half * 2 / Math.PI, CLIFF) * (.82 + .18 * r()) : 0, n = Math.abs(y - q.y) * Math.PI / 2 / half;
+          const y = this.up ? q.y + Math.min(this.tan * half * 2 / Math.PI, this.top) * (.82 + .18 * r()) : 0, n = Math.abs(y - q.y) * Math.PI / 2 / half;
           this.p.push({ x: q.x + half, y, k: Math.max(1, (this.tan / n - .4) / .6) }); this.up = !this.up; continue; }
         const k = Math.min(1, half * 2 / 74);   // 짧은 언덕이 너무 가팔라지지 않게
         this.p.push({ x: q.x + half, y: this.up ? q.y + amp * k : Math.min(q.y - 7, -1.5 + 3 * r()) });
@@ -90,7 +90,7 @@
     constructor(seed, cfg) {
       this.cfg = cfg = Object.assign({ wing: 0, weight: 0, sun: 0, magnet: 0, ray: 'sol', pal: '', known: [], map: 0 }, cfg);
       this.map = cfg.map || 0; this.w = MAPS[this.map].w; const rk = this.rk = cfg.k || (W.find(w => w.ray.id === cfg.ray) || { ray: { k: {} } }).ray.k;
-      this.thorns = []; this.act = null; this.guard = cfg.ray === 'koi' ? 3 : rk.guard || 0; this.t = new Terrain(seed, this.map, cfg.deg); this.flat = cfg.deg < 20 ? 1 - cfg.deg / 20 : 0; this.wall = cfg.deg > 40 ? Math.min(1, (cfg.deg - 40) / 15) : 0; this.landT = -9; this.r = rng(seed ^ 0x51ab);
+      this.thorns = []; this.act = null; this.guard = cfg.ray === 'koi' ? 3 : rk.guard || 0; this.t = new Terrain(seed, this.map, cfg.deg); this.flat = cfg.deg < 20 ? 1 - cfg.deg / 20 : 0; this.fast = coast(cfg.deg); this.heavy = 1 + .9 * this.fast; this.wall = cfg.deg > 40 ? Math.min(1, (cfg.deg - 40) / 15) : 0; this.landT = -9; this.r = rng(seed ^ 0x51ab);
       // flat: 평지에 가까울수록 1. 비탈 대신 깡충 뛰며 달린다. wall: 가파를수록 1. 벽을 타고 오른다
       this.x = 0; this.y = this.t.h(0); this.vx = 27; this.vy = 0; this.time = 0;
       this.ground = true; this.air = 0; this.apex = 0; this.seed = seed;
@@ -141,6 +141,7 @@
     }
     // 비틀림 레일: 꼭대기에서 올라타 축을 감아 돈다
     addRail(x) {
+      if (this.fast > .3) return;   // 길 자체가 롤러코스터라 건너뛰는 레일은 두지 않는다
       const T = this.t, a = this.crest(x), turns = zoneAt(x) > 1 && this.r() < .6 ? 2 : 1, len = turns > 1 ? 280 : 190, x0 = a.x, x1 = x0 + len; if (this.map > 1) for (let q = x0 - 30; q < x1 + 90; q += 30) if (near(q, this.map, 0, 20)) return; T.grow(x1 + 200);
       const o = { x0, x1, y0: a.y, y1: T.h(x1) + 17, lift: 14, turn: (this.r() < .5 ? -1 : 1) * turns };
       for (let n = 0; n < 20; n++) { let ok = true; for (let t = .2; t < 1; t += .04) if (this.railY(o, x0 + len * t) - T.h(x0 + len * t) < 17) ok = false; if (ok) break; o.lift += 2.5; }
@@ -199,20 +200,21 @@
           if (this.flat && this.ground) { const q = Math.max(0, 1 - (this.time - this.landT) / .3); this.vy += 11 * this.flat; this.vx += 6 * q * this.flat; this.y += .15; if (q > .55) this.emit('pop', { q }); }   // 내려앉자마자 다시 뛰면 빨라진다
           this.held = 0;
         }
-        const g = (hold ? this.gp : this.g0) * z.g;
+        const g = (hold ? this.gp : this.g0) * z.g * (hold && this.ground ? 1 : this.heavy);
         this.vy -= g * dt;
         const v = Math.hypot(this.vx, this.vy);
-        const cd = (this.ground ? .0030 * (z.slick || 1) : .0012) * (this.flare ? .6 : 1);
+        const cd = (this.ground ? .0030 * (z.slick || 1) : .0012) * (this.flare ? .6 : 1) * (1 - .6 * this.fast);
         const f = 1 - Math.min(.2, (cd * v + (this.ground ? .012 : 0)) * dt);
         this.vx *= f; this.vy *= f;
         if (this.vx < 15 + 21 * this.flat) this.vx += 34 * dt;
         this.x += this.vx * dt; this.y += this.vy * dt;
-        const h = T.h(this.x), gap = this.y - h;
+        const h = T.h(this.x); if (this.fast && hold && this.ground && this.y > h) { const s = T.d(this.x), n = Math.hypot(1, s), v = Math.hypot(this.vx, this.vy); this.y = h; this.vx = v / n; this.vy = v * s / n; }   // 누르고 있으면 레일처럼 길에 붙는다
+        const gap = this.y - h;
         if (gap <= 0) {
           const s = T.d(this.x), n = Math.hypot(1, s), nx = -s / n, ny = 1 / n, vn = this.vx * nx + this.vy * ny, sp = Math.hypot(this.vx, this.vy);
           this.y = h; if (!this.ground && this.air > .22) this.landT = this.time;
           this.sp0 = sp; if (vn < 0) { this.vx -= vn * nx; this.vy -= vn * ny; }
-          if (this.wall) { const v = Math.hypot(this.vx, this.vy), w = Math.max(v, sp * this.wall * (this.ground ? 1 : .6), s > 0 ? Math.min(v + 260 * dt, 46 * this.wall) : 0); this.vx = w / n; this.vy = w * s / n; }   // 절벽은 벽을 타고 오른다
+          if (this.wall) { const v = Math.hypot(this.vx, this.vy), w = Math.max(v, sp * this.wall * (this.ground ? 1 : .6), s > 0 ? Math.min(v + 260 * dt, 46 * this.wall + 22 * this.fast) : 0); this.vx = w / n; this.vy = w * s / n; }   // 절벽은 벽을 타고 오른다
           if (this.air > .22) this.land(Math.abs(vn) / sp, s, n);
           this.ground = true; this.air = 0; this.apex = 0;
         } else {
@@ -267,7 +269,7 @@
       const long = this.air > .5;
       if (long && q < this.pq() && s < -.06) {
         this.combo++; this.stat.perfect++; this.stat.bestCombo = Math.max(this.stat.bestCombo, this.combo);
-        const v = Math.min(92, this.sp0 + 2.5 + Math.min(this.combo, 6) * .6); this.vx = v / n; this.vy = v * s / n;   // 부딪힌 만큼의 속도도 돌려준다
+        const v = Math.min(92 + 30 * this.fast, this.sp0 + 2.5 + Math.min(this.combo, 6) * .6); this.vx = v / n; this.vy = v * s / n;   // 부딪힌 만큼의 속도도 돌려준다
         this.sun = Math.min(this.sunMax, this.sun + (this.cfg.ray === 'ember' ? 2 : .8));
         this.light += Math.min(this.combo, 8) + (this.cfg.ray === 'luna' ? 5 : 0);
         this.emit('perfect', { n: this.combo });
@@ -281,7 +283,7 @@
     }
     // 지금 이대로 떨어지면 어디에 어떻게 닿는가
     predict(hold) {
-      const T = this.t, g = (hold ? this.gp : this.g0) * zoneDef(this.zone, this.map).g, dt = 1 / 40; let x = this.x, y = this.y, vx = this.vx, vy = this.vy;
+      const T = this.t, g = (hold ? this.gp : this.g0) * zoneDef(this.zone, this.map).g * this.heavy, dt = 1 / 40; let x = this.x, y = this.y, vx = this.vx, vy = this.vy;
       for (let i = 0; i < 180; i++) {
         vy -= g * dt; x += vx * dt; y += vy * dt;
         if (y <= T.h(x)) { const s = T.d(x), n = Math.hypot(1, s); return { x, q: Math.max(0, -(-s * vx + vy) / n) / Math.hypot(vx, vy), s, t: i * dt }; }
