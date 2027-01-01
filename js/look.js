@@ -106,11 +106,9 @@
     fragmentShader: `varying vec3 w,n;varying float s,l;
     void main(){vec3 rel=w-cameraPosition;float d=length(rel);vec3 V=-rel/d;vec3 N=normalize(n);vec2 p=vec2(mod(w.x,2600.),w.z);
       float near=exp(-d*.011),w1=ns(p*.11);
-      float rp=sin((p.x*.95+p.y*.42+w1*7.)*2.1);N=normalize(N+vec3(rp*.13,0.,rp*.05)*uRip*near);
-      vec3 pw=vec3(p.x,w.y,p.y);vec4 t1=N3(pw*.021),t2=N3(pw*.083+.3),t3=N3(pw*.31);
-      N=normalize(N+(t1.rgb-.5)*.75*exp(-d*.005)+(t2.gbr-.5)*.6*exp(-d*.012)+(t3.brg-.5)*.45*near*near);
+      float rp=sin((p.x*.95+p.y*.42+w1*7.)*2.1);float R=max(uRip,.9)*(1.-.75*max(uMat.z,uMat2.w));N=normalize(N+vec3(rp*.13,0.,rp*.05)*R*near);
       float sw=shd(w),dif=dot(N,L),li=smoothstep(-.12,.86,dif)*mix(.3,1.,sw);
-      vec3 c=mix(uShade,uLit*1.06,li)*(.8+.4*mix(t2.a,t1.a,.5));
+      vec3 c=mix(uShade,uLit*1.06,li)*(1.+rp*.045*R*near);c+=mix(uLit,uGlow,.5)*.055*smoothstep(.1,1.,rp)*R*near*smoothstep(.3,.05,dot(c,vec3(.333)));
       c=mix(c,c*c*1.15,.22*(1.-ns(p*.035)));
       c+=(hs(floor(p*9.))-.5)*.045*near*uRip;
       vec3 sf=normalize(vec3(uSun.x,.12,uSun.z));
@@ -122,14 +120,14 @@
       if(uMat.x>.01){float k=abs(ns(p*.09)-.5)+abs(ns(p*.23+4.)-.5)*.4;c+=uMat.x*vec3(.55,.9,1.)*smoothstep(.035,.0,k)*.35;c=mix(c,uGlow*.55+uShade*.35,uMat.x*.25*(1.-li));}
       if(uMat.y>.01){vec2 g=p*.13,ig=floor(g),fg=fract(g);float a1=9.,a2=9.;
         for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 o=vec2(float(x),float(y));vec2 h=vec2(hs(ig+o),hs(ig+o+17.));float q=length(o+h-fg);if(q<a1){a2=a1;a1=q;}else if(q<a2)a2=q;}
-        float cr=a2-a1+(t3.r-.5)*.09,hot=ns(p*.05+uTime*.12);c*=1.-uMat.y*.45*smoothstep(.22,.05,cr);c+=uMat.y*uGlow*(smoothstep(.06,.0,cr)*2.6+smoothstep(.3,.0,cr)*.28)*smoothstep(.3,.75,hot);}
+        float cr=a2-a1,hot=ns(p*.05+uTime*.12);c*=1.-uMat.y*.45*smoothstep(.22,.05,cr);c+=uMat.y*uGlow*(smoothstep(.06,.0,cr)*2.6+smoothstep(.3,.0,cr)*.28)*smoothstep(.3,.75,hot);}
       if(uMat.z>.01){vec2 g=p/5.2;vec2 f=abs(fract(g)-.5);float ch=mod(floor(g.x)+floor(g.y),2.);c=mix(c,mix(vec3(1.,.62,.8),vec3(.62,.86,1.),.5+.5*sin(p.x*.02))*(.62+.42*li),uMat.z*ch*.62*exp(-d*.004));
         c+=uMat.z*.18*smoothstep(.47,.5,max(f.x,f.y))*near;}
       if(uMat.w>.01){float q=abs(fract(w.y*.42)-.5);c+=uMat.w*uGlow*smoothstep(.055,.0,q)*.42*exp(-d*.008);
         vec2 g=p*.55;vec2 i=floor(g);c+=uMat.w*step(.93,hs(i))*smoothstep(.13,.0,length(fract(g)-.5))*(.5+.5*sin(uTime*2.+hs(i+2.)*40.));}
-      if(uMat2.x>.01){float k=ns(vec2(p.x*.018+ns(p*.045)*1.6-uTime*.1,p.y*.075));float k2=ns(vec2(p.x*.05-uTime*.2,p.y*.24)+k*3.);c=mix(c,mix(mix(uShade,uLit,.35+.3*li),mix(uLit,vec3(1.),.35)*(.55+.5*li),smoothstep(.25,.75,k*.7+k2*.3)),uMat2.x*.75*exp(-d*.003));}
-      if(uMat2.y>.01)c*=1.+uMat2.y*cra(p*.082)*.42*exp(-d*.007)+uMat2.y*cra(p*.3+5.)*.2*near;
-      if(uMat2.z>.01){float g=ns(p*vec2(1.6,4.2))*.6+ns(p*vec2(4.,9.))*.4;float wv=ns(vec2(p.x*.05-uTime*.55,p.y*.04));c*=1.+uMat2.z*((g-.5)*.55*near+(wv-.5)*.3);vec2 q=p*.8,i=floor(q);float h=hs(i);float fl=step(.9,h)*smoothstep(.2,.1,length(fract(q)-.5-(vec2(hs(i+3.),hs(i+7.))-.5)*.5))*near;c=mix(c,h>.95?vec3(1.):uGlow,fl*uMat2.z);}
+      if(uMat2.x>.01){float k=ns(vec2(p.x*.018+ns(p*.045)*1.6-uTime*.1,p.y*.075));float k2=ns(vec2(p.x*.05-uTime*.2,p.y*.24)+k*3.);c=mix(c,mix(mix(uShade,uLit,.35+.3*li),mix(uLit,vec3(1.),.35)*(.55+.5*li),smoothstep(.25,.75,k*.7+k2*.3)),uMat2.x*.3*exp(-d*.003));}
+      if(uMat2.y>.01)c*=1.+uMat2.y*cra(p*.082)*.26*exp(-d*.007)+uMat2.y*cra(p*.3+5.)*.06*near;
+      if(uMat2.z>.01){float g=ns(p*vec2(1.6,4.2))*.6+ns(p*vec2(4.,9.))*.4;float wv=ns(vec2(p.x*.05-uTime*.55,p.y*.04));c*=1.+uMat2.z*((g-.5)*.2*near+(wv-.5)*.14);vec2 q=p*.8,i=floor(q);float h=hs(i);float fl=step(.9,h)*smoothstep(.2,.1,length(fract(q)-.5-(vec2(hs(i+3.),hs(i+7.))-.5)*.5))*near;c=mix(c,h>.95?vec3(1.):uGlow,fl*uMat2.z);}
       if(uMat2.w>.01){vec2 q=vec2(w.x/6.5,l/6.5),f=abs(fract(q)-.5);float ln=smoothstep(.47,.5,max(f.x,f.y));c+=uMat2.w*uGlow*ln*.38*exp(-d*.006);vec2 i=floor(q*2.);float h=hs(mod(i,vec2(400.)));c+=uMat2.w*mix(uGlow,vec3(1.),h*.4)*step(.86,h)*smoothstep(.3,.1,length(fract(q*2.)-.5))*(.55+.45*sin(uTime*1.4+h*80.))*exp(-d*.006)*smoothstep(5.,9.,abs(l));}
       c+=(uLit*.75+.12)*plit(w,N);
       float az=abs(l),dn=smoothstep(.1,.38,-s);
