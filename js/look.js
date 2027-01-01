@@ -90,10 +90,10 @@
       c=mix(c,mix(uHor,uSunC,.55*exp(-sd*2.)),cl*.6*(1.-uMat.w*.8)*(1.-uNight*.7));
       float day=1.-uNight;
       float disc=smoothstep(uBr+.002,uBr-.0005,sd);if(uMoon>9.5&&uMoon<12.5)disc=0.;
-      if(uMoon<1.5)c=mix(c,mix(uSunC,mix(uGlow,uHor,.45),smoothstep(.03,-.09,r.y-uSun.y)*.7),disc*day);
+      if(uMoon<1.5)c=mix(c,mix(uSunC,mix(uGlow,uHor,.45),smoothstep(.03,-.09,r.y-uSun.y)*.7)*(uMoon<.5?vec3(1.35,1.2,.95):vec3(1.)),disc*day);
       if(uMoon>.5&&uMoon<1.5){vec2 m=vec2(a-atan(uSun.z,uSun.x),r.y-uSun.y)/.09;float k=ns(m*1.5+4.)*.65+ns(m*4.+9.)*.35;float cr=smoothstep(.5,.72,k)*.3+smoothstep(.25,1.15,length(m-vec2(-.45,.35)))*.38;c=mix(c,mix(uSunC,uTop+uHor*.35,cr),disc*day);}
-      c+=uSunC*(uHz*.7+.3)*(exp(-sd*7.)*.36+exp(-max(sd-uBr,0.)*20.)*.2*(1.-disc))*day*(1.-disc*.75);
-      if(uMoon<.5&&sd<uBr*1.6){vec3 sr=normalize(vec3(-uSun.z,0.,uSun.x)),su=cross(sr,uSun);vec2 m=vec2(dot(r,sr),dot(r,su))/sin(uBr);float rr=dot(m,m);if(rr<1.){float z=sqrt(1.-rr);vec3 s=vec3(m,z);vec3 wp=(N3(s*.35+uTime*.008).rgb-.5);float a=N3(s*.8+wp*.5+vec3(0.,uTime*.015,0.)).r,b=N3(s*2.6+wp+uTime*.02).g,e=N3(s*7.-uTime*.03).b;float f=(1.-abs(a*2.-1.))*.45+b*.35+e*.25;vec3 k=mix(vec3(.95,.2,.02),vec3(1.7,.72,.12),smoothstep(.34,.72,f));k=mix(k,vec3(2.3,1.6,.65),smoothstep(.7,.95,f));k*=.55+.6*z;k=mix(k,uSunC*vec3(.5,.14,.04),smoothstep(.2,.12,N3(s*1.3+.4).a)*.7);c=mix(c,k,smoothstep(1.,.985,rr)*day*smoothstep(.05,.16,uBr));}else{float an=atan(m.y,m.x),q=sqrt(rr)-1.;float fl=N3(vec3(cos(an)*.8,sin(an)*.8,q*.6-uTime*.05)).r*.6+N3(vec3(cos(an)*2.4,sin(an)*2.4,q*1.2-uTime*.09)).g*.4;c+=uSunC*vec3(1.,.55,.25)*smoothstep(.55*fl,.0,q)*fl*1.1*day*smoothstep(.05,.16,uBr);}}
+      c+=uSunC*(uHz*.7+.3)*(exp(-sd*7.)*.24+exp(-max(sd-uBr,0.)*20.)*.2*(1.-disc))*day*(1.-disc*.75);
+      if(uMoon<.5&&sd<uBr*1.6){vec3 sr=normalize(vec3(-uSun.z,0.,uSun.x)),su=cross(sr,uSun);vec2 m=vec2(dot(r,sr),dot(r,su))/sin(uBr);float rr=dot(m,m);if(rr<1.){float z=sqrt(1.-rr);vec3 s=vec3(m,z);vec3 wp=(N3(s*.35+uTime*.008).rgb-.5);float a=N3(s*.8+wp*.5+vec3(0.,uTime*.015,0.)).r,b=N3(s*2.6+wp+uTime*.02).g,e=N3(s*7.-uTime*.03).b;float f=(1.-abs(a*2.-1.))*.45+b*.35+e*.25;vec3 k=mix(vec3(.95,.2,.02),vec3(1.7,.72,.12),smoothstep(.34,.72,f));k=mix(k,vec3(2.3,1.6,.65),smoothstep(.7,.95,f));k*=.55+.6*z;k=mix(k,uSunC*vec3(.5,.14,.04),smoothstep(.2,.12,N3(s*1.3+.4).a)*.7);c=mix(c,k,smoothstep(1.,.985,rr)*day*smoothstep(.1,.2,uBr));}else{float an=atan(m.y,m.x),q=sqrt(rr)-1.;float fl=N3(vec3(cos(an)*.8,sin(an)*.8,q*.6-uTime*.05)).r*.6+N3(vec3(cos(an)*2.4,sin(an)*2.4,q*1.2-uTime*.09)).g*.4;c+=uSunC*vec3(1.,.55,.25)*smoothstep(.55*fl,.0,q)*fl*1.1*day*smoothstep(.1,.2,uBr);}}
       if(uMoon>1.5&&sd<uBr*2.9){vec3 sr=normalize(vec3(-uSun.z,0.,uSun.x)),su=cross(sr,uSun);vec4 o=orb(vec2(dot(r,sr),dot(r,su))/uBr,uMoon);c=mix(c,mix(o.rgb*(uMoon>11.5&&uMoon<12.5?1.7:1.),uHor,.06),o.a*day);}
       float m1=ridge(a,7.,.00022)*.085-.012,m2=ridge(a+4.,11.,.0005)*.06-.02;
       c=mix(c,mix(hc,mix(uTop,uShade,.35),.34),smoothstep(0.,.0022,m1-e));
@@ -197,7 +197,7 @@
         else if(uPt>5.5){b=mix(uC1,uC2,smoothstep(.5,.54,ns(o.xz*1.25+vec2(3.,7.))));b=mix(b,vec3(.07,.06,.1),smoothstep(.63,.66,ns(o.xz*1.8+11.)));}
         else{b=uC1;float r=length(vec2(o.x+.15,o.z));g=smoothstep(.12,.0,abs(r-.7))*1.2+smoothstep(.93,1.,s)*.6;b*=smoothstep(.3,.7,r)*.8+.2;}
         if(k>.5){b=k>1.5?vec3(1.):uC2;g=k>1.5?1.:0.;}
-        vec3 c=b*mix(uShade*.5+.22,vec3(1.08),li);c=mix(c*.72+uC2*.12,c,top);
+        b*=mix(1.,.62,smoothstep(.35,.95,dot(b,vec3(.333))));float sh0=mix(.55,1.,shd(w+N*.25));li*=sh0;vec3 c=b*mix(uShade*.5+.16,vec3(1.04),li)*(.88+.24*tt.a);c=mix(c*.72+uC2*.12,c,top);
         vec3 h2=normalize(L+V);c+=.5*pow(max(dot(N,h2),0.),60.)+.14*pow(max(dot(N,h2),0.),9.);{vec3 rr=reflect(-V,N);c+=mix(uHor,uTop,smoothstep(0.,.7,rr.y))*.3*(.15+pow(1.-abs(dot(N,V)),3.))*step(-.05,rr.y);}c+=(b+.1)*plit(w,N);
         c+=(uSunC*.5+uC3*.4)*pow(1.-abs(dot(N,V)),2.6)*(.85+uFl);
         c=mix(c,uC3*(1.5+uFl),clamp(g,0.,1.)*(.8+.2*uFl));c=mix(c,vec3(1.),uHit*.6);
