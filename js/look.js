@@ -270,5 +270,10 @@
     vertexShader: `attribute float aW;varying vec3 w,n;varying float k;void main(){k=aW;n=mat3(modelMatrix)*normal;vec4 p=modelMatrix*vec4(position,1.);w=p.xyz;gl_Position=projectionMatrix*viewMatrix*p;}`,
     fragmentShader: `uniform vec3 uK;uniform float uI;varying vec3 w,n;varying float k;void main(){float q=abs(dot(normalize(n),normalize(cameraPosition-w)));if(k<.5)gl_FragColor=vec4(mix(uK,vec3(1.),.6)*2.2*uI,1.);else gl_FragColor=vec4(uK*pow(q,3.2)*.5*uI,1.);}` });
 
-  window.LOOK = { real, fireV, bolt, mk, ORB, PAL, U, sky, land, prop, spirit, ray, beam, pts, amb, rib, shard };
+  // 예전 모습(SUN 길)과 새 모습을 오간다. 재질은 그대로 두고 셰이더 글만 바꾼다
+  const two = [], O = LOOK0(ORB, EAT); let was = false;
+  const pair = (k, f) => () => { const m = f(), n = { v: [m.vertexShader, O[k][0]], f: [m.fragmentShader, COM + O[k][1]], m }; two.push(n); if (was) put(n); return m; };
+  const put = n => { n.m.vertexShader = n.v[+was]; n.m.fragmentShader = n.f[+was]; n.m.needsUpdate = true; };
+  const classic = on => { if (on !== was) { was = on; two.forEach(put); } };
+  window.LOOK = { classic, real, fireV, bolt, mk, ORB, PAL, U, sky: pair('sky', sky), land: pair('land', land), prop: pair('prop', prop), spirit, ray: pair('ray', ray), beam, pts, amb, rib, shard: pair('shard', shard) };
 })();

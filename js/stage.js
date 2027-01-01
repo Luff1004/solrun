@@ -233,7 +233,7 @@
     };
     const RC = new T.Color(RED), BC = new T.Color('#4a86ff');
     const out = { p: V(), t: V(), ray: { p: V(), nose: V(), up: V() } }; let on = null, jump = true;
-    return { make: id => S[id] || (S[id] = acts[id]()),
+    return { make: id => { if (!S[id]) { S[id] = acts[id](); S[id].g.visible = false; S[id].pre = id === 'flee' ? [G.house(), G.tree(), G.train(), G.moon(), G.rock(7, 3.5, 1.6), G.rock(8, 3.5, 1.6)] : []; } return S[id]; },
       hide() { if (on) { on.g.visible = false; on = null; } space.visible = false; }, shatter,
       begin(id) { if (on) on.g.visible = false; on = this.make(id); on.g.visible = true; jump = true; tr = 0; burst = 0; cen.set(0, 0, 0); },
       frags(dt) { for (const m of frag) { m.visible = (m.ud.t += dt) < 1.1; if (!m.visible) continue; m.ud.v.y -= 40 * dt; m.position.addScaledVector(m.ud.v, dt); m.rotation.x += dt * 7; m.rotation.y += dt * 5; } },

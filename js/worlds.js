@@ -115,7 +115,7 @@
         Z('WAKE UP', '길이 늦게 나타난다', [50, 84], [19, 28], '#1a1050 #ff9ac8 #c880d8 #2a1464 #fff4ff #fff07a #ff8ac0 #fff8c0', { g: .95, b: 1.2, pal: { mat: [0, 0, .7, .6], star: 1, rip: 0, hz: .7, amb: [.3, 2, 0, 1.6] } }) ] }
   ];
   // 난이도: dr 기본 소모, th 가시 확률, pq 완벽 판정 줄임. dr은 tools/tune.js 로 맞춘 값
-  const DR = [1.2, 1.05, 1.35, 1.35, 1.5, 1.7, 1.44, 1.8, 1.1, 1.6, 1.7, 1.28, 1.21, 1.85];
+  const DR = [1.2, 1.17, 1.45, 1.38, 1.5, 1.7, 1.6, 1.8, 1.19, 1.6, 1.67, 1.29, 1.37, 1.63];
   W.forEach((w, i) => { w.dr = DR[i]; w.th = .42 + i * .022; w.pq = .035 + i * .0045; });
   if (typeof module !== 'undefined') module.exports = W; else root.WORLDS = W;
 })(this);

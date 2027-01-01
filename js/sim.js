@@ -31,11 +31,8 @@
   // 길마다 구역 수와 시작 번호. 0 = SUN, 1 = MOON, 그 뒤로는 worlds.js
   const MAPS = [{ off: 0, n: 6 }, { off: 6, n: 6 }]; W.forEach(w => { MAPS.push({ off: ZONES.length, n: w.zones.length, w }); w.zones.forEach(z => ZONES.push(z)); });
   const zoneDef = (i, m) => ZONES[MAPS[m].off + i % MAPS[m].n];
-  // 특별한 구간이 놓이는 자리. 세 구역짜리 길은 둘째 구역 전부와 셋째 구역 가운데, 네 구역짜리는 둘째와 넷째
-  function span(x, m) {
-    if (m < 2 || x < 0) return null; const i = zoneAt(x), n = MAPS[m].n, k = i % n, o = i * ZLEN;
-    return k === 1 ? { x0: o + 20, x1: o + 1260, lv: 0 } : n === 3 && k === 2 ? { x0: o + 420, x1: o + 1120, lv: 1 } : n === 4 && k === 3 ? { x0: o + 20, x1: o + 1200, lv: 1 } : null;
-  }
+  // 특별한 구간이 놓이는 자리. 어느 길이든 한 판에 한 번, 둘째 구역에서만. 나머지는 모두 활강이다
+  function span(x, m) { return m > 1 && x >= ZLEN && x < 2 * ZLEN ? { x0: ZLEN + 20, x1: ZLEN + 1260, lv: 0 } : null; }
   const near = (x, m, a, b) => { for (const q of [x - b, x, x + a]) { const s = span(q, m); if (s && x > s.x0 - a && x < s.x1 + b) return true; } return false; };   // 앞으로 a, 뒤로 b 만큼 여유를 둔 자리
 
   class Terrain {
@@ -104,7 +101,7 @@
     populate() {
       const T = this.t, r = this.r;
       T.grow(this.x + 520);
-      for (; this.made < T.p.length - 3; this.made++) {
+      for (; this.made < T.p.length - 3 && T.p[this.made + 1].x < this.x + 520; this.made++) {   // 여기서 T.h를 부르면 땅이 더 자라므로, 거리로도 막아야 끝없이 불어나지 않는다
         const a = T.p[this.made], b = T.p[this.made + 1];
         if (a.x < 40 || this.map > 1 && (near(a.x, this.map, 60, 30) || near(b.x, this.map, 60, 30))) continue;
         const w = b.x - a.x, down = b.y < a.y, zi = zoneAt(a.x), z = zoneDef(zi, this.map);

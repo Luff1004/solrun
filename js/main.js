@@ -59,7 +59,7 @@ const cv = $('cv'); let gl;
 try { gl = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); }
 catch (e) { $('fail').hidden = false; return; }
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(60, 1, .5, 1600);
-let dpr = Math.min(window.devicePixelRatio || 1, 2), W = 1, H = 1;
+const DP = window.devicePixelRatio || 1; let dpr = Math.min(DP, 1.7), W = 1, H = 1;
 const pxs = []; GFX.init(gl, scene);
 function size() { W = innerWidth; H = innerHeight; gl.setPixelRatio(dpr); gl.setSize(W, H, false); GFX.size(W * dpr, H * dpr); cam.aspect = W / H; pxs.forEach(m => m.uniforms.uPx.value = H * dpr * 1.1); }
 addEventListener('resize', size);
@@ -226,7 +226,13 @@ function fresh_run() {
   seed = (Math.random() * 1e9) | 0; R = new SIM.Run(seed, Object.assign({}, S.up, { ray: S.ray, pal: S.pal, known: S.known.slice(), map: S.map }));
   for (const [k, c] of [...chunks]) drop(k, c); terrain(0, 1); ribs.forEach(r => r.q.length = 0); pt.length = 0; night = 0; sunF = 1; jump = true; pit = 0; zoom = 1; railK = camRoll = rayRoll = spin = stop = kick = 0; U.uFl.value = 0; heat = 0; SND.setZone(zi(0), S.map); U.uMoon.value = S.map; dressRoad(); Object.values(beast).forEach(m => m.visible = false); camY = R.y;
 }
-function dressRoad() { const w = ROADS[S.map]; U.uBr.value = w.br || .09; document.body.classList.toggle('moon', S.map === 1); document.body.dataset.over = w.over || ''; const p = PAL[zi(0)]; $('sunb').style.background = S.map > 1 ? `linear-gradient(90deg,${p.prop.getStyle()},${p.glow.getStyle()} 55%,#fff)` : ''; }
+// 이 길에서 쓸 물체를 달리기 전에 조금씩 준비한다
+const warmed = new Set(); let warmQ = null, warmN = 0;
+function prep() { if (!warmQ) return; if (warmN < 3) { warmN++; return; } const id = ROADS[S.map].act;
+  if (!warmQ.length) { if (id && acts0 !== id) { for (const g of stage.make(id).pre) if (!warmed.has(g.uuid)) { warmed.add(g.uuid); warmQ.push(new T.Mesh(g, mReal)); } acts0 = id; } scene.traverse(o => { if (!o.geometry || !o.material) return; const k = o.geometry.uuid + o.material.uuid + (o.isInstancedMesh ? 1 : 0); if (warmed.has(k)) return; warmed.add(k); warmQ.push(o); }); if (!warmQ.length) warmQ = null; return; }
+  const t = performance.now(); while (warmQ.length && performance.now() - t < 5) GFX.warm(warmQ.pop(), cam); if (!warmQ.length) warmQ = null; }
+let acts0 = '';
+function dressRoad() { warmQ = []; warmN = 0; const w = ROADS[S.map]; U.uBr.value = w.br || .09; document.body.classList.toggle('moon', S.map === 1); document.body.dataset.over = w.over || ''; const p = PAL[zi(0)]; $('sunb').style.background = S.map > 1 ? `linear-gradient(90deg,${p.prop.getStyle()},${p.glow.getStyle()} 55%,#fff)` : ''; }
 function ui(m) { mode = m; document.body.dataset.mode = m; }
 function home() { fresh_run(); ui('home'); rayI = Math.max(0, RAYS.findIndex(r => r.id === S.ray)); SND.setLive(false); drawHome(); jumpPaint(0); }
 function jumpPaint(z) { paint(zi(z), 1, 0, 10); }
@@ -369,7 +375,7 @@ function hud() {
 }
 let qT = 0, passed = false;
 function draw(dt, rdt) {
-  tm += dt; GFX.reset(); U.uTime.value = tm % 1000; const x = R.x, y = R.y, sp = Math.hypot(R.vx, R.vy), gy = R.t.h(x), alt = Math.max(0, y - gy), play = mode === 'play', idle = mode === 'home' || mode === 'dex' || mode === 'intro', fin = mode === 'finale';
+  style(); tm += dt; GFX.reset(); U.uTime.value = tm % 1000; const x = R.x, y = R.y, sp = Math.hypot(R.vx, R.vy), gy = R.t.h(x), alt = Math.max(0, y - gy), play = mode === 'play', idle = mode === 'home' || mode === 'dex' || mode === 'intro', fin = mode === 'finale';
   const act = !idle && !fin && R.act; view = act ? stage.draw(act, R, dt, rdt, tm, W / H, cam) : null; stage.frags(dt); terrain(x, false, view ? view.back : 70, view && view.back > 99 ? 3 : 12);
   { const on = !view || view.land; for (const [, c] of chunks) { c.m.visible = on; for (const q of c.pr) q.visible = on; } const e = U.uEat.value; if (view && view.eat) { e.set(view.eat[0], view.eat[1], view.eat[2], 1); } else e.w = 0; }
   sunA = mix(sunA, idle ? -.23 : -.03, ease(1.5, rdt)); sunF = idle ? .4 : fin ? mix(sunF, tale > 7.6 ? 1 : .4, ease(tale > 7.6 ? 1.5 : 2.5, rdt)) : mix(sunF, R.sun / R.sunMax, ease(play ? 3 : 1, dt || .001));
@@ -445,7 +451,9 @@ function draw(dt, rdt) {
   shake = Math.max(0, shake - rdt * 2.6); const q = shake * shake * (S.cam ? 1.1 : .12); cam.position.set(cp.x + rnd(q), cp.y + rnd(q), cp.z + rnd(q)); cam.fov = mix(cam.fov, fov, ease(4, rdt)); cam.updateProjectionMatrix(); cam.up.set(0, Math.cos(camRoll), Math.sin(camRoll)); cam.lookAt(ct); sky.position.copy(cam.position);
   drawMom(rdt); GFX.render(cam, tm, view ? view.sh : [ray.position.x + 34, ray.position.y, ray.position.z], view && view.bloom, view && view.ex); drawFx();
 }
-let blendT = 0, last = 0, frames = 0, sumMs = 0, nMs = 0, tryMs = 0, keepD = 1, tuned = false;
+let blendT = 0, last = 0, frames = 0, sumMs = 0, nMs = 0, tryMs = 0, keepD = 1, tuned = false, flat = false, tune0 = [Math.min(DP, 2), false];
+// SUN 길은 예전 화면 그대로, 나머지 길은 새 화면. 화질 조절도 따로 기억한다
+function style() { const f = S.map === 0; if (f === flat) return; flat = f; if (tryMs) { dpr = keepD; tryMs = 0; } const t = [dpr, tuned]; [dpr, tuned] = tune0; tune0 = t; frames = sumMs = nMs = 0; GFX.flat = f; LOOK.classic(f); size(); }
 function step(rdt) {
   if (cineT > 0) { cineT -= rdt; if (cineT <= 0) { slowTo = 1; blendT = .7; cineB = null; document.body.classList.remove('cine'); } }
   slow = mix(slow, slowTo, ease(slowTo < slow ? 20 : 2.4, rdt)); stop = Math.max(0, stop - rdt); const dt = rdt * (mode === 'play' ? slow * (stop > 0 ? .12 : 1) : 1);
@@ -458,10 +466,10 @@ function step(rdt) {
 function loop(t) {
   requestAnimationFrame(loop); const ms = t - last; last = t; if (paused || document.hidden) return; const rdt = Math.min(.05, ms / 1000 || .016);
   // 느린 폰이면 해상도를 낮추되, 낮춰도 빨라지지 않으면(화면 자체가 30fps) 되돌린다
-  if (!tuned && ms < 200 && ++frames > 40) { sumMs += ms; if (++nMs === 45) { const av = sumMs / 45; sumMs = nMs = 0; if (tryMs) { if (av > tryMs * .88) { dpr = keepD; tuned = true; size(); tryMs = 0; } else tryMs = 0; } else if (av > 21 && GFX.U.uQ.value > .6) { GFX.U.uQ.value = .5; } else if (av > 21 && dpr > .8) { tryMs = av; keepD = dpr; dpr = Math.max(.8, dpr * .78); size(); } } }
-  step(rdt);
+  if (!tuned && ms < 200 && ++frames > 40) { sumMs += ms; if (++nMs === 45) { const av = sumMs / 45; sumMs = nMs = 0; if (tryMs) { if (av > tryMs * .88) { dpr = keepD; tuned = true; size(); tryMs = 0; } else tryMs = 0; } else if (!flat && av > 21 && GFX.U.uQ.value > .6) { GFX.U.uQ.value = .5; } else if (av > 21 && dpr > .8) { tryMs = av; keepD = dpr; dpr = Math.max(.8, dpr * .78); size(); } } }
+  step(rdt); prep();
 }
 size(); SND.mute(S.mute); home(); document.body.classList.add('ready'); requestAnimationFrame(loop);
-if (/^(localhost|127\.)/.test(location.hostname)) window.DBG = { S, eye() { const v = ray.position.clone().project(cam); return [v.x, v.y, camRoll, Math.atan2(ct.z - cp.z, ct.x - cp.x), Math.atan2(ct.y - cp.y, 40), cam.position.y - hgt(cam.position.x, cam.position.z - R.t.c(cam.position.x))]; }, get R() { return R; }, get tale() { return [mode, tale, sunF, mom.position.clone().project(cam).toArray().map(v => +v.toFixed(2)), mom.visible]; }, finale, start, home, step, sheet, save, bot(sec, warp) { // 스스로 달려 보는 시험용
+if (/^(localhost|127\.)/.test(location.hostname)) window.DBG = { S, prep() { let n = 0, mx = 0; while (warmQ && n++ < 999) { const t = performance.now(); prep(); mx = Math.max(mx, performance.now() - t); } return [n, mx | 0]; }, eye() { const v = ray.position.clone().project(cam); return [v.x, v.y, camRoll, Math.atan2(ct.z - cp.z, ct.x - cp.x), Math.atan2(ct.y - cp.y, 40), cam.position.y - hgt(cam.position.x, cam.position.z - R.t.c(cam.position.x))]; }, get R() { return R; }, get tale() { return [mode, tale, sunF, mom.position.clone().project(cam).toArray().map(v => +v.toFixed(2)), mom.visible]; }, finale, start, home, step, sheet, save, bot(sec, warp) { // 스스로 달려 보는 시험용
   for (let i = 0; i < sec * 60; i++) { if (mode !== 'play') break; const a = R.predict(false), b = R.predict(true), s = R.t.d(R.x); hold = R.act ? !!R.act.d.bot(R.act, R, 0) : R.ground ? s < -.03 : !!((b && b.s < -.12 && b.q < .4 && !(a && a.s < -.15 && a.q < .25))); if (warp) { R.sun = R.sunMax; } acc = 0; for (let j = 0; j < 2; j++) { if (R.act) hold = !!R.act.d.bot(R.act, R, 0); R.step(1 / 120, hold); if (R.ev.length) events(); } if (cineT > 0 && warp !== 2) { cineT = 0; cineB = null; slow = slowTo = 1; document.body.classList.remove('cine'); } else if (cineT > 0) return 'cine'; if (i % 6 === 0) draw(.1, .1); } hud(); draw(.016, .016); return [R.x | 0, R.stat]; }, warp(i) { R.x = i * SIM.ZLEN + 40; R.y = R.t.h(R.x) + 1; R.vx = 45; R.zone = i; R.sun = R.sunMax; terrain(R.x, true); jump = true; paint(zi(i), 1, 0, 10); }, set hold(v) { hold = v; }, set paused(v) { paused = v; }, road(m) { S.map = m; home(); }, act(m, lv, sec) { S.map = m; S[K('intro')] = 1; home(); start(); const n = zones(); R.x = (lv ? n - 1 : 1) * SIM.ZLEN + (lv && n === 3 ? 425 : 25); R.zone = Math.floor(R.x / SIM.ZLEN); R.y = R.t.h(R.x) + 1; R.sun = R.sunMax; paint(zi(R.zone), 1, 0, 10); R.step(1 / 120, false); events(); return this.bot(sec || 4, 1); }, get view() { return view; }, SIM, PROPS, ROADS, cur, setDex(i) { dexI = i; drawDex(); }, set maker(v) { maker = v; } };
 })();
