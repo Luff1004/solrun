@@ -97,8 +97,8 @@ function build(ci) {
   chunks.set(ci, c);
 }
 const drop = (k, c) => { c.m.visible = false; c.pr.forEach(q => scene.remove(q)); c.pr.length = 0; free.push(c); chunks.delete(k); };
-function terrain(x, all) { const a = Math.floor((x - 70) / CX), b = a + 12; for (const [k, c] of chunks) if (k < a || k > b) drop(k, c);
-  let n = 0; for (let i = a; i <= b; i++) if (!chunks.has(i)) { build(i); if (!all && ++n >= 2) break; } }
+function terrain(x, all, bk = 70, fw = 12) { const a = Math.floor((x - bk) / CX), b = Math.floor((x - 70) / CX) + fw; for (const [k, c] of chunks) if (k < a || k > b) drop(k, c);
+  let n = 0; for (let i = a; i <= b; i++) if (!chunks.has(i)) { build(i); if (++n >= (all ? 99 : 2)) break; } }
 
 /* 가오리 */
 const ray = mesh(MODELS.ray(), LOOK.ray(), 2); ray.scale.setScalar(1.12); ray.rotation.order = 'YZX';
@@ -138,14 +138,14 @@ const beast = {}; PALS.forEach((p, i) => { const d = MODELS.BEASTS[p.id](), m = 
 const mThorn = LOOK.prop(); mThorn.uniforms.uGlow = { value: new T.Color('#ff3a4e') }; mThorn.uniforms.uProp = { value: new T.Color('#1a0710') };
 const thornG = MODELS.thorn(), thornM = pool(8, () => { const m = mesh(thornG, mThorn); m.rotation.order = 'YXZ'; return m; });
 const doorM = pool(2, () => { const m = mesh(beast[4].geometry, beast[4].material, 6); m.scale.setScalar(1.05); return m; });
-/* 특별한 구역의 것들 */
-const mineG = MODELS.mine(), mineM = pool(5, () => mesh(mineG, mThorn)), gateM = pool(4, () => mesh(new T.TorusGeometry(7.6, .42, 8, 60), bm(2), 4));
-const wdoor = (a, b) => pool(3, () => { const m = mesh(beast[4].geometry, LOOK.spirit(), 6), u = m.material.uniforms; u.uC1.value.set(a); u.uC2.value.set(b); u.uAmp.value = 0; m.scale.setScalar(.9); return m; }), whiteM = wdoor('#f4f4ff', '#fff7c4'), blackM = wdoor('#08040c', '#7a1f4a');
-const VN = 44, veilG = new T.BufferGeometry(); { const ix = [], uv = []; for (let i = 0; i <= VN; i++) for (let j = 0; j < 5; j++) { uv.push(i / VN, j / 4); if (i < VN && j < 4) { const k = i * 5 + j; ix.push(k, k + 1, k + 5, k + 1, k + 6, k + 5); } } veilG.setAttribute('position', new T.BufferAttribute(new Float32Array((VN + 1) * 15), 3)); veilG.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); veilG.setIndex(ix); }
-const veil = mesh(veilG, LOOK.veil(), 4); veil.visible = false;
-function drawVeil(rdt) { const h = { acid: 22, head: 20 }[mode === 'play' ? R.sp : ''], u = veil.material.uniforms.uA; u.value = mix(u.value, h ? .28 + .6 * R.haz : 0, ease(4, rdt)); veil.visible = u.value > .01; if (!veil.visible || !h) return; const p = veilG.attributes.position; for (let i = 0; i <= VN; i++) { const x = R.x - 34 + i * 5, y = R.t.h(x) + h, z = R.t.c(x); for (let j = 0; j < 5; j++) p.setXYZ(i * 5 + j, x, y, z + (j - 2) * 6.5); } p.needsUpdate = true; }
-let fxOn = '', fxO = 0; const fxE = $('fx');
-function drawFx(rdt) { const on = mode === 'play' && R.sp ? R.sp + (R.sp === 'time' && R.haz < 0 ? ' slow' : '') : ''; if (on && on !== fxOn) fxE.className = fxOn = on; const v = on ? cl(Math.abs(R.haz), 0, 1) : 0; fxO = R.sp === 'dark' || R.sp === 'chase' ? v : mix(fxO, v, ease(9, rdt)); if (!on && fxO < .02) fxO = 0; fxE.style.opacity = fxO.toFixed(3); if (R.sp === 'dark' && fxO > 0) { const q = a3.copy(ray.position).project(cam); fxE.style.setProperty('--x', ((q.x + 1) * 50).toFixed(1) + '%'); fxE.style.setProperty('--y', ((1 - q.y) * 50 - 4).toFixed(1) + '%'); } }
+/* 갈수록 늘어나는 장애물과 특별한 구간 */
+const mineG = MODELS.mine(), mineM = pool(10, () => mesh(mineG, mThorn)), stage = STAGE.make({ scene, ray, puff });
+const fireM = (() => { const m = STAGE.fx(STAGE.FIRE.replace('K', '3.'), { transparent: true, depthWrite: false }); return pool(5, () => { const g = new T.PlaneGeometry(7, 7.5); g.translate(0, 3.4, 0); g.rotateY(-Math.PI / 2); const a = mesh(g, m, 4); for (const q of [-1.6, 1.6]) { const b = new T.Mesh(g, m); b.position.x = q; b.position.z = q; b.scale.setScalar(.8); b.frustumCulled = false; b.renderOrder = 4; a.add(b); } return a; }); })();
+const boltM = (() => { const m = STAGE.fx(STAGE.BOLT, { transparent: true, depthWrite: false, blending: T.AdditiveBlending }, { uK: { value: new T.Color(STAGE.RED) } }); return pool(4, () => { const g = new T.PlaneGeometry(7, 60, 1, 1); g.translate(0, 30, 0); g.rotateY(-Math.PI / 2); return mesh(g, m, 5); }); })();
+const TRAP = { twin: '가시가 두 겹', fire: '불기둥은 더 높이 뛰기', ball: '굴러오는 바위', bolt: '번개 밑으로 낮게', orbit: '맴도는 결정 사이로', hunt: '따라오는 결정은 마지막에 피하기' };
+const mtr = $('meter'); let fxOn = '', view = null;
+function drawFx() { const f = view && view.fx; if (f && f[0] !== fxOn) fxE.className = fxOn = f[0]; fxE.style.opacity = f ? f[1].toFixed(3) : 0; const A = mode === 'play' && R.act, q = A ? A.meter : -1; mtr.classList.toggle('on', q >= 0); if (q >= 0) { mtr.firstChild.style.transform = `scaleX(${cl(q, 0, 1)})`; mtr.classList.toggle('bad', A.id !== 'sonic' && q < .3); } }
+const fxE = $('fx');
 
 // 비틀림 레일의 한 점: 축을 감아 도는 자리와 그 자리의 기울기
 function railAt(o, x) { const A = R.railA(o, x), r = R.railR(o, x), y = R.railY(o, x); return { A, y: y - Math.cos(A) * r, z: R.t.c(x) - Math.sin(A) * r }; }
@@ -172,7 +172,7 @@ function paint(z, k, nightTo, dt) {
   f(U.uTop, cur.top, [.5, .3, .55], [.12, .16, .3]); f(U.uHor, cur.hor, [1, .56, .46], [.12, .18, .42]); f(U.uLit, cur.lit, [.92, .6, .62], [.7, .7, .9]); f(U.uShade, cur.shade, [.62, .5, .72], [.6, .6, .8]);
   f(U.uSunC, cur.sun, [1, .62, .36], [.4, .45, .7]); f(U.uGlow, cur.glow, [1, .94, .9], [.8, .85, 1]); f(U.uProp, cur.prop, [.85, .6, .7], [.6, .6, .9]);
   f(U.uPc, cur.path, [1, .92, .8], [.6, .6, .8]); U.uHz.value = cur.hz; U.uMat.value.set(...cur.mat); U.uRip.value = cur.rip; U.uStar.value = Math.max(cur.star, d * .35); U.uNight.value = n;
-  am.uniforms.uD.value.set(...cur.amb); if (dt < 1) { const o = U.uO.value, up = R && R.sp === 'gust' && mode === 'play' ? R.wind * 15 : cur.amb[1]; o.x -= cur.amb[0] * 2 * dt; o.y += up * 2 * dt; o.z += cur.amb[2] * dt; }
+  am.uniforms.uD.value.set(...cur.amb); if (dt < 1) { const o = U.uO.value, up = cur.amb[1]; o.x -= cur.amb[0] * 2 * dt; o.y += up * 2 * dt; o.z += cur.amb[2] * dt; }
   const el = mix(-.085, .235, Math.pow(cl(sunF, 0, 1), .85)) - n * .12 + (U.uBr.value - .09) * .6 * cl(sunF, 0, 1), az = sunA; U.uSun.value.set(Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az));
 }
 
@@ -188,7 +188,7 @@ const line = (t, a, b, s) => tale > a && tale < b ? s : '';
 const toSun = (o, da, de, d) => { const s = U.uSun.value, az = Math.atan2(s.z, s.x) + da, el = Math.asin(s.y) + de; return o.set(cp.x + Math.cos(el) * Math.cos(az) * d, cp.y + Math.sin(el) * d, cp.z + Math.cos(el) * Math.sin(az) * d); };
 function intro() { tale = 0; ui('intro'); SND.init(); SND.mom(12); }
 function introEnd() { if (mode !== 'intro') return; say(''); S[K('intro')] = 1; save(); momR.q.length = 0; ui('home'); start(); }
-function finale() { tale = 0; ui('finale'); hold = false; R.rail = null; const far = R.x + 520; R.rails = R.rails.filter(o => o.x0 > far); R.items = R.items.filter(o => o.rail ? o.rail.x0 > far : o.x > R.x + 330); R.lifts = R.lifts.filter(o => o.x > R.x + 330); R.thorns = R.thorns.filter(o => o.x > R.x + 420); R.gates = []; R.haz = 0; R.sp = ''; mp.set(0, 0, 0); SND.mom(12); }
+function finale() { tale = 0; ui('finale'); hold = false; R.rail = null; const far = R.x + 520; R.rails = R.rails.filter(o => o.x0 > far); R.items = R.items.filter(o => o.rail ? o.rail.x0 > far : o.x > R.x + 330); R.lifts = R.lifts.filter(o => o.x > R.x + 330); R.thorns = R.thorns.filter(o => o.x > R.x + 420); mp.set(0, 0, 0); SND.mom(12); }
 function finaleEnd() { say(''); S[K('end')] = 1; const m = S.map, gift = m === 1 ? 'luna' : m > 1 ? ROADS[m].ray.id : '', nx = ROADS[m + 1], news = () => nx ? toast('새로운 길', nx.name + '. 첫 화면에서 고를 수 있다') : toast('모든 길의 끝', '여기까지 온 가오리는 너뿐이다'); if (nx) fresh.push([nx.name + ' 길이 열렸다', 0]); if (gift && !S.rays.includes(gift)) { const g = RAYS.find(r => r.id === gift); S.rays.push(gift); fresh.push([g.n + ' 가오리가 함께 간다', 0]); toast('새 가오리', g.n + ', 이제 함께 간다'); setTimeout(news, 3000); } else news(); save(); R.sun = R.sunMax; R.vx = 52; R.vy = 5; R.air = 1; R.ground = false; R.apex = 0; acc = 0; ui('play'); zoneCard(R.zone); }
 function story(dt) {
   tale += dt;
@@ -200,7 +200,7 @@ function story(dt) {
 }
 // 어미가 있을 자리. 카메라가 정해진 뒤에 부른다
 function drawMom(dt) {
-  const x = R.x, home = mode === 'home', side = S[K('end')] && (mode === 'play' || mode === 'end' || mode === 'over'); let on = true, fl = .5, tr = 0, sc = 1.5, roll = Math.sin(tm * .8) * .08; ghost += dt; cast(mode === 'intro' || !S[K('intro')] ? S.map > 1 ? friend(S.map - 1) : 'mom' : friend(S.map));
+  const x = R.x, home = mode === 'home', side = S[K('end')] && (mode === 'play' || mode === 'end' || mode === 'over'); if (R.act && !home) { mom.visible = false; momR.q.length = 0; momR.draw(); return; } let on = true, fl = .5, tr = 0, sc = 1.5, roll = Math.sin(tm * .8) * .08; ghost += dt; cast(mode === 'intro' || !S[K('intro')] ? S.map > 1 ? friend(S.map - 1) : 'mom' : friend(S.map));
   if (home || mode === 'intro') { on = !S[K('intro')] || S[K('end')] || mode === 'intro'; mp.set(x + 10, R.y + 5.6 + Math.sin(tm * .9) * .4, -6.4); mv.set(1, .1 + Math.sin(tm * .8) * .05, -.1); sc = 1.35;
     if (mode === 'intro' && tale > 1.6) { const q = tale - 1.6, d = 3 * q + 11 * q * q, s = S.map ? { x: .35, y: .5, z: -.8 } : U.uSun.value; mp.x += s.x * d; mp.y += Math.max(0, s.y + .03) * d + 2.2 * q; mp.z += s.z * d * 1.15; mv.set(1, .16, s.z); fl = 1; tr = 1; } }
   else if (mode === 'finale') { const near = ss(0, 4.2, tale), out = ss(10, 11.4, tale), wob = (1 - ss(7.2, 8.2, tale)) * Math.sin(tm * 9) * .05;
@@ -222,8 +222,9 @@ const cp = new T.Vector3(), ct = new T.Vector3(), a3 = new T.Vector3(), b3 = new
 let jump = true, ridT = 0, camRoll = 0, rayRoll = 0, spin = 0, spinD = 1, stop = 0, kick = 0, yaw = 0, railK = 0, lastRail = null; const vA = new T.Vector3(), vB = new T.Vector3();
 let seed = 1;
 function fresh_run() {
+  stage.hide(); view = null;
   seed = (Math.random() * 1e9) | 0; R = new SIM.Run(seed, Object.assign({}, S.up, { ray: S.ray, pal: S.pal, known: S.known.slice(), map: S.map }));
-  for (const [k, c] of [...chunks]) drop(k, c); terrain(0, true); ribs.forEach(r => r.q.length = 0); pt.length = 0; night = 0; sunF = 1; jump = true; pit = 0; zoom = 1; railK = camRoll = rayRoll = spin = stop = kick = 0; U.uFl.value = 0; heat = 0; SND.setZone(zi(0), S.map); U.uMoon.value = S.map; dressRoad(); Object.values(beast).forEach(m => m.visible = false); camY = R.y;
+  for (const [k, c] of [...chunks]) drop(k, c); terrain(0, 1); ribs.forEach(r => r.q.length = 0); pt.length = 0; night = 0; sunF = 1; jump = true; pit = 0; zoom = 1; railK = camRoll = rayRoll = spin = stop = kick = 0; U.uFl.value = 0; heat = 0; SND.setZone(zi(0), S.map); U.uMoon.value = S.map; dressRoad(); Object.values(beast).forEach(m => m.visible = false); camY = R.y;
 }
 function dressRoad() { const w = ROADS[S.map]; U.uBr.value = w.br || .09; document.body.classList.toggle('moon', S.map === 1); document.body.dataset.over = w.over || ''; const p = PAL[zi(0)]; $('sunb').style.background = S.map > 1 ? `linear-gradient(90deg,${p.prop.getStyle()},${p.glow.getStyle()} 55%,#fff)` : ''; }
 function ui(m) { mode = m; document.body.dataset.mode = m; }
@@ -238,7 +239,8 @@ function start() {
 }
 function same_run() { R = new SIM.Run(seed, Object.assign({}, S.up, { ray: S.ray, pal: S.pal, known: S.known.slice(), map: S.map })); blendT = 1.1; camY = R.y; }
 function flash() { const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
-function zoneCard(i) { const z = SIM.ZONES[zi(i)], e = $('zone'); $('zn').textContent = z.name; $('zk').textContent = i >= zones() ? z.ko + ', ' + (Math.floor(i / zones()) + 1) + '바퀴째' : z.ko; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
+const hurt = () => { const e = $('hurt'); e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); };
+function zoneCard(i, nm, ko) { const z = SIM.ZONES[zi(i)], e = $('zone'); $('zn').textContent = nm || z.name; $('zk').textContent = ko ? ko : i >= zones() ? z.ko + ', ' + (Math.floor(i / zones()) + 1) + '바퀴째' : z.ko; e.classList.remove('go'); void e.offsetWidth; e.classList.add('go'); }
 function pop(t, s, c) { const e = $('pop'); $('pt').textContent = t; $('ps').textContent = s || ''; e.className = c || ''; void e.offsetWidth; e.classList.add('go'); }
 let toastT; function toast(t, s) { const e = $('toast'); e.querySelector('b').textContent = t; e.querySelector('span').textContent = s; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); }
 const buzz = v => { try { navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive) && navigator.vibrate(v); } catch (e) {} };
@@ -262,9 +264,16 @@ function events() {
     case 'lift': SND.lift(); shake = .3; for (let i = 0; i < 16; i++) puff(R.x + rnd(3), R.y + rnd(1), rnd(3), R.vx * .6 + rnd(6), 14 + Math.random() * 16, rnd(6), 1, U.uGlow.value, .8, 1, 6); break;
     case 'thorn': SND.thorn(); buzz([30, 20, 50]); shake = .7; pop('OUCH', '', 'sm'); for (let i = 0; i < 22; i++) puff(R.x + rnd(2), R.y + 1, rnd(3), R.vx * .7 + rnd(12), 6 + Math.random() * 10, rnd(12), 1.1, mThorn.uniforms.uGlow.value, .7, 1, 20); break;
     case 'leap': SND.leap(); break;
-    case 'gate': SND.lift(); buzz(15); hit = .8; for (let i = 0; i < 20; i++) { const a = i / 20 * 6.283; puff(R.x, R.y + .5 + Math.sin(a) * 4, Math.cos(a) * 4, R.vx * .8, Math.sin(a) * 12, Math.cos(a) * 12, 1, U.uGlow.value, .7, 1, 0); } break;
-    case 'white': case 'black': flash(); e.k === 'white' ? SND.lift() : SND.bad(); buzz(30); terrain(R.x, true); jump = true; ribs.forEach(r => r.q.length = 0); e.k === 'white' ? pop('앞으로', '170m') : pop('뒤로', '130m'); break;
-    case 'zone': SND.setZone(zi(e.i), S.map); { const z = SIM.ZONES[zi(e.i)]; if (z.sp) S.seen[z.id] = (S.seen[z.id] || 0) + 1; } if (e.i >= zones() && !S[K('end')]) { finale(); break; } SND.zone(); zoneCard(e.i); flash(); if (!S[K('end')]) { ghost = -1.5; SND.mom(24, .07); }
+    case 'actstart': stage.begin(e.id); S.seen['a_' + e.id] = (S.seen['a_' + e.id] || 0) + 1; R.act.mul = S.seen['a_' + e.id] < 4 ? .5 : 1; flash(); ribs.forEach(r => r.q.length = 0); pt.length = 0; if (e.id === 'flee') terrain(R.x, true, 330, 3); SND.act('start'); if (e.id === 'parry') SND.setLive(false); { const z = SIM.ZONES[SIM.MAPS[S.map].off + (e.lv && zones() === 4 ? 3 : 1)]; zoneCard(0, z.name, R.act.d.ko); } break;
+    case 'actend': stage.hide(); view = null; flash(); terrain(R.x, true); jump = true; zoom = 1; camY = R.y; camRoll = rayRoll = spin = 0; ribs.forEach(r => r.q.length = 0); pt.length = 0; SND.setLive(true); SND.zone(); buzz([20, 30, 40]); pop(e.clean ? 'CLEAN' : 'ESCAPED', e.clean ? '한 번도 안 맞았다. 빛 +25' : '', 'big'); break;
+    case 'ahit': SND.thorn(); buzz([30, 20, 50]); hit = 1; pop('OUCH', '', 'sm'); hurt(); { const p = ray.position, k = mThorn.uniforms.uGlow.value; for (let i = 0; i < 24; i++) puff(p.x + rnd(2), p.y + rnd(1), p.z + rnd(2), rnd(16) + (view && view.land ? R.vx * .6 : 0), rnd(16), rnd(16), 1.2, k, .7, 1, 6); } break;
+    case 'apass': SND.act('pass', e.n); if (e.n && e.n % 10 === 0) pop(e.n + ' 연속', '', 'sm'); break;
+    case 'aparry': SND.act('parry', e.n); buzz(e.good ? 14 : 8); hit = 1; if (e.good && e.n % 4 === 0) pop('PERFECT', '', 'sm'); { const p = ray.position, g = U.uGlow.value; for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; puff(p.x + 2, p.y, p.z, 50, Math.sin(a) * 22, Math.cos(a) * 22, 1.1, g, .45, 1, 0); } } break;
+    case 'abeat': SND.act('beat', e.n); break; case 'awhiff': SND.act('whiff'); break; case 'awarn': SND.act('warn'); break; case 'aeye': SND.act('eye'); buzz(40); break;
+    case 'aflip': case 'ajump': case 'agrab': case 'atap': SND.act(e.k); hit = Math.max(hit, .35); break; case 'afling': SND.launch(); break; case 'aland': SND.act('land'); dust(6, 5, U.uLit.value, 0); break;
+    case 'afull': SND.act('full'); buzz(6); break; case 'adash': SND.act('dash'); buzz(25); break; case 'asmash': SND.act('smash'); buzz([20, 10, 40]); stage.shatter(R.x + 4, R.t.h(R.x) + 6, 0); { const g = U.uGlow.value; for (let i = 0; i < 40; i++) puff(R.x + 8, R.t.h(R.x) + 6 + rnd(9), rnd(16), 50 + rnd(30), rnd(24), rnd(30), 1.6, g, .7, 1, 10); } break;
+    case 'adoor': SND.lift(); pop('앞으로', '', 'sm'); break; case 'afall': flash(); break;
+    case 'zone': SND.setZone(zi(e.i), S.map); if (e.i >= zones() && !S[K('end')]) { finale(); break; } SND.zone(); zoneCard(e.i); flash(); if (!S[K('end')]) { ghost = -1.5; SND.mom(24, .07); }
       if (e.i > S[K('mem')] && MEM[S.map][e.i]) { S[K('mem')] = e.i; save(); clearTimeout(sayT); sayT = setTimeout(() => { if (mode !== 'play') return; say(MEM[S.map][e.i]); sayT = setTimeout(() => say(''), 3000); }, 1500); } break;
     case 'sunrise': pop('MEDUSA', '해가 다시 떠오른다', 'big'); SND.flare(); flash(); break;
     case 'door': flash(); SND.lift(); terrain(R.x, true); jump = true; ribs.forEach(r => r.q.length = 0); pop('DOOR', '500m 앞'); break;
@@ -352,26 +361,33 @@ let tapeS = -1; function tape() { const t = Math.floor(R.time); if (t === tapeS)
 function hud() {
   const d = Math.floor(R.x), l = R.light; if (d !== hudD) $('dist').textContent = fmt(hudD = d); if (l !== hudL) $('lt').textContent = fmt(hudL = l);
   $('sunb').style.transform = `scaleX(${cl(R.sun / R.sunMax, 0, 1)})`; document.body.classList.toggle('low', R.sun < 9);
-  let h = '', th; const zd = SIM.ZONES[zi(R.zone)]; if (S.map > 1) tape(); if (zd.sp && (S.seen[zd.id] || 0) < 4 && R.x - R.zone * SIM.ZLEN < 460) h = zd.ko; else if (S.map && S[K('runs')] < 3 && !R.rail && (th = R.thorns.find(o => !o.hit && !o.y && o.x > R.x - 4)) && th.x - R.x < 95) h = '붉은 가시는 뛰어넘기'; else if (R.rail) h = S.runs < 4 ? '누르고 있으면 더 빨라진다' : ''; else if (S.runs < 2 && R.x < 1200 && !(R.carry > 0)) { const s = R.t.d(R.x), p = R.predict(true); if (R.ground) h = s < -.06 ? '빛나는 비탈에서 꾹 누르기' : '오르막에서는 떼기'; else h = R.air > .25 && p && p.s < -.12 ? '빛나는 비탈 쪽으로 누르며 내려앉기' : '떼고 있으면 멀리 난다'; }
-  if (h !== hint) { hint = h; $('hint').textContent = h; $('hint').className = h ? 'on' + (/누르/.test(h) ? ' pr' : '') : ''; }
+  let h = '', th; if (S.map > 1) tape(); const A = R.act;
+  if (A) { const n = S.seen['a_' + A.id] || 0; h = A.pull ? '연타!' : A.t < (n < 4 ? 8 : 3) ? A.d.ko : ''; }
+  else if (S.map > 1 && !R.rail && (th = R.thorns.find(o => !o.hit && o.x > R.x - 4)) && th.x - R.x < 110 && th.k && (S.seen['t_' + th.k] || 0) < 4) { h = TRAP[th.k]; if (!th.sn) { th.sn = 1; S.seen['t_' + th.k] = (S.seen['t_' + th.k] || 0) + 1; } }
+  else if (S.map && S[K('runs')] < 3 && !R.rail && (th = R.thorns.find(o => !o.hit && !o.k && o.x > R.x - 4)) && th.x - R.x < 95) h = '붉은 가시는 뛰어넘기'; else if (R.rail) h = S.runs < 4 ? '누르고 있으면 더 빨라진다' : ''; else if (S.runs < 2 && R.x < 1200 && !(R.carry > 0)) { const s = R.t.d(R.x), p = R.predict(true); if (R.ground) h = s < -.06 ? '빛나는 비탈에서 꾹 누르기' : '오르막에서는 떼기'; else h = R.air > .25 && p && p.s < -.12 ? '빛나는 비탈 쪽으로 누르며 내려앉기' : '떼고 있으면 멀리 난다'; }
+  if (h !== hint) { hint = h; $('hint').textContent = h; $('hint').className = h ? 'on' + (/누르|연타/.test(h) ? ' pr' : '') : ''; }
 }
 let qT = 0, passed = false;
 function draw(dt, rdt) {
   tm += dt; U.uTime.value = tm % 1000; const x = R.x, y = R.y, sp = Math.hypot(R.vx, R.vy), gy = R.t.h(x), alt = Math.max(0, y - gy), play = mode === 'play', idle = mode === 'home' || mode === 'dex' || mode === 'intro', fin = mode === 'finale';
-  terrain(x);
+  const act = !idle && !fin && R.act; view = act ? stage.draw(act, R, dt, rdt, tm, W / H, cam) : null; stage.frags(dt); terrain(x, false, view ? view.back : 70, view && view.back > 99 ? 3 : 12);
+  { const on = !view || view.land; for (const [, c] of chunks) { c.m.visible = on; for (const q of c.pr) q.visible = on; } const e = U.uEat.value; if (view && view.eat) { e.set(view.eat[0], view.eat[1], view.eat[2], 1); } else e.w = 0; }
   sunA = mix(sunA, idle ? -.23 : -.03, ease(1.5, rdt)); sunF = idle ? .4 : fin ? mix(sunF, tale > 7.6 ? 1 : .4, ease(tale > 7.6 ? 1.5 : 2.5, rdt)) : mix(sunF, R.sun / R.sunMax, ease(play ? 3 : 1, dt || .001));
   U.uMoon.value = mode === 'dex' ? 0 : S.map; paint(mode === 'dex' ? dexI : zi(R.zone), ease(idle ? 5 : 2.2, rdt), mode === 'end' || mode === 'over' ? 1 : 0, rdt);
-  heat = mix(heat, play ? cl((sp - 24) / 50, 0, 1) * .6 + Math.min(R.combo, 5) * .08 : 0, ease(2, rdt)); SND.frame(sp, R.ground && play, heat, hold);
+  if (view) { const q = view.sun; if (q) { U.uSun.value.set(Math.cos(q.el) * Math.cos(q.az), Math.sin(q.el), Math.cos(q.el) * Math.sin(q.az)); U.uBr.value = q.br; U.uMoon.value = q.moon; } if (view.fogf) U.uFog.value = cur.fog * view.fogf; } else U.uBr.value = ROADS[S.map].br || .09;
+  heat = mix(heat, play ? R.act ? .55 + Math.min(R.act.streak, 12) * .035 : cl((sp - 24) / 50, 0, 1) * .6 + Math.min(R.combo, 5) * .08 : 0, ease(2, rdt)); SND.frame(R.act ? R.act.v : sp, R.ground && play, heat, hold);
 
   /* 가오리 자세 */
   const u = ray.material.uniforms; fold = mix(fold, play && hold ? 1 : 0, ease(16, rdt)); flap = mix(flap, idle ? .55 : play && !hold && !R.ground ? .3 : .04, ease(5, rdt)); u.uFold.value = fold; u.uFlap.value = flap; hit = Math.max(0, hit - rdt * 3); u.uHit.value = Math.max(hit, show * .8); show = Math.max(0, show - rdt * 2.5);
   U.uFl.value = mix(U.uFl.value, R.flare ? 1 : 0, ease(4, rdt));
   const cx = R.t.c(x), c1 = R.t.c1(x), bk = R.t.bank(x), rl = R.rail, ra = rl ? railAt(rl, x) : null, tp = idle ? .1 + Math.sin(tm * .9) * .05 : ra ? Math.atan2(railAt(rl, x + 1).y - ra.y, 1) : Math.atan2(R.vy, R.vx); pit = mix(pit, tp, ease(R.ground ? 26 : 12, dt));
-  ray.visible = mode !== 'dex'; rails();
+  rails();
   spin = Math.max(0, spin - dt * 1.25); const hop = R.ground ? 0 : 1; rayRoll = ra ? ra.A : mix(rayRoll - Math.round(rayRoll / 6.28319) * 6.28319, idle ? 0 : bk * (hop ? .55 : 1), ease(hop ? 5 : 14, dt));
   if (ra) ray.position.set(x, ra.y + (y - R.railY(rl, x)) + Math.cos(ra.A) * .7, ra.z + Math.sin(ra.A) * .7); else ray.position.set(x, y + (idle ? 3.3 + Math.sin(tm * 1.1) * .35 : .62), cx);
   yaw = idle ? -.12 : -Math.atan(ra ? railAt(rl, x + 1).z - ra.z : c1); ray.rotation.set(idle ? Math.sin(tm * .7) * .12 : rayRoll + Math.sin(tm * 1.7) * .06 * hop + (ra ? 0 : spinD * 6.28319 * ss(0, 1, 1 - spin) * (spin > 0 ? 1 : 0)), yaw, pit);
   ray.scale.setScalar(idle ? .92 : 1.05);
+
+  ray.visible = mode !== 'dex'; if (view) { const q = view.ray; ray.visible = q.vis; ray.position.copy(q.p); ray.quaternion.copy(q.q); ray.scale.setScalar(q.s * 1.05); u.uFlap.value = flap = view.flap * .28; if (act.id !== 'burrow' && act.id !== 'sonic' && act.id !== 'still') u.uFold.value = fold * .25; }
 
   /* 꼬리빛과 흙먼지 */
   if (!idle && !fin && dt > 0) { ray.updateMatrixWorld(); const f = 1 - fold * .5, br = R.flare ? 1 : .55;
@@ -379,7 +395,7 @@ function draw(dt, rdt) {
     ribs[2].push(ray.position.x - 1.4, ray.position.y - .15, ray.position.z - 1.4 * c1, R.flare ? 1.7 : .5, (R.flare ? .85 : .22) * cl((sp - 20) / 40, 0, 1));
     if (R.ground && sp > 20) { const n = hold ? 3 : 1; for (let i = 0; i < n; i++) puff(x - 1 + rnd(1), y + .1, rnd(2), sp * .42 + rnd(5), 2 + Math.random() * (hold ? 8 : 4), rnd(hold ? 8 : 4) + sp * .42 * c1, .5 + Math.random() * .6, U.uLit.value, .5, 0, 18, .42); }
     if (R.flare) puff(x + rnd(2), y + rnd(1), rnd(3), sp * .6, rnd(5), rnd(4) + sp * .6 * c1, .9, U.uGlow.value, .7, 1, 0); }
-  ribs.forEach(r => { if (idle || fin) r.q.length = 0; r.draw(); }); parts(dt);
+  ribs.forEach(r => { if (idle || fin || view && !ray.visible) r.q.length = 0; r.draw(); }); parts(dt);
 
   /* 길 위의 것들 */
   let n = 0; for (const o of R.items) { if (n >= IN) break; let s = 1, px = o.x, py = o.y, pz; if (o.rail) { const q = railAt(o.rail, o.x); py = q.y + Math.cos(q.A) * 1.3; pz = q.z + Math.sin(q.A) * 1.3; } else pz = R.t.c(o.x); if (o.got) { const k = (R.time - o.got) / .16; if (k >= 1) continue; s = 1 - k * .6; px = mix(o.x, x, k); py = mix(py, ray.position.y, k); pz = mix(pz, ray.position.z, k); } if (px < x - 30) continue;
@@ -387,23 +403,23 @@ function draw(dt, rdt) {
   const place = (ms, list, f) => ms.forEach((m, i) => { const o = !idle && list[i]; m.visible = !!o; if (o) f(m, o); });
   place(winds, R.lifts.filter(l => l.k === 'wind'), (m, l) => m.position.set(l.x, l.y - 2, R.t.c(l.x))); place(vents, R.lifts.filter(l => l.k === 'vent'), (m, l) => { m.position.set(l.x, l.y - .5, R.t.c(l.x)); m.scale.y = l.on ? 2 : .8 + .3 * Math.sin(tm * 5); });
   place(rings, R.lifts.filter(l => l.k === 'ring'), (m, l) => { m.position.set(l.x, l.y, R.t.c(l.x)); m.rotation.y = Math.PI / 2 - Math.atan(R.t.c1(l.x)); m.scale.setScalar(l.on ? m.scale.x + rdt * 5 : 1 + .05 * Math.sin(tm * 4)); m.material.uniforms.uA.value = l.on ? cl(2.4 - m.scale.x, 0, 1) : 1; });
-  place(thornM, R.thorns.filter(o => !o.y), (m, o) => { m.position.set(o.x, R.t.h(o.x) - .3, R.t.c(o.x)); m.rotation.set(R.t.bank(o.x), -Math.atan(R.t.c1(o.x)) + (o.s > .5 ? Math.PI : 0), 0); if (o.s > .5) m.rotation.x *= -1; m.scale.set(o.w / 5, o.hit === 1 ? .35 : 1, 1); });
-  place(mineM, R.thorns.filter(o => o.y && o.hit !== 1 && o.x > x - 24), (m, o) => { m.position.set(o.x, o.y + Math.sin(tm * 2 + o.s * 9) * .3, R.t.c(o.x)); m.rotation.set(tm * .7 + o.s * 6, tm * .9, 0); m.scale.setScalar(1.15); });
-  place(gateM, R.gates.filter(o => o.k === 'gate' && o.x > x - 24), (m, l) => { m.position.set(l.x, l.y, R.t.c(l.x)); m.rotation.y = Math.PI / 2 - Math.atan(R.t.c1(l.x)); m.scale.setScalar(l.on ? m.scale.x + rdt * 5 : 1 + .03 * Math.sin(tm * 4)); m.material.uniforms.uA.value = l.on ? cl(2.4 - m.scale.x, 0, 1) : 1; });
-  for (const [ms, k] of [[whiteM, 'white'], [blackM, 'black']]) place(ms, R.gates.filter(o => o.k === k && !o.on && o.x > x - 12), (m, o) => { m.position.set(o.x, o.y + 1, R.t.c(o.x)); m.rotation.y = -Math.atan(R.t.c1(o.x)); });
-  drawVeil(rdt);
+  const tk = k => R.thorns.filter(o => o.k === k && o.x > x - 30);
+  place(thornM, R.thorns.filter(o => !o.k || o.k === 'twin'), (m, o) => { m.position.set(o.x, R.t.h(o.x) - .3, R.t.c(o.x)); m.rotation.set(R.t.bank(o.x), -Math.atan(R.t.c1(o.x)) + (o.s > .5 ? Math.PI : 0), 0); if (o.s > .5) m.rotation.x *= -1; m.scale.set(o.w / 5, o.hit === 1 ? .35 : 1, 1); });
+  place(fireM, tk('fire'), (m, o) => { m.position.set(o.x, R.t.h(o.x) - .2, R.t.c(o.x)); m.scale.y = o.hit === 1 ? .3 : 1; });
+  place(boltM, tk('bolt'), (m, o) => m.position.set(o.x, R.t.h(o.x) + o.over, R.t.c(o.x)));
+  { const L = []; for (const o of tk('ball')) { const q = o.x + Math.max(-1, o.x - x) * .55; L.push([q, R.t.h(q) + 1.7, 1.15, 5, o]); } for (const o of tk('orbit')) for (const q of [0, Math.PI]) { const a = R.time * 2.4 + o.s * 6 + q; L.push([o.x + Math.cos(a) * 5.2, o.y + Math.sin(a) * 5.2, 1, 1, o]); } for (const o of tk('hunt')) L.push([o.x, o.y, 1.35 + .15 * Math.sin(tm * 9), 3, o]); place(mineM, L.filter(q => q[4].hit !== 1), (m, q) => { m.position.set(q[0], q[1], R.t.c(q[0])); m.rotation.set(tm * .7, 0, tm * q[3]); m.scale.setScalar(q[2]); }); }
   place(doorM, R.doors, (m, o) => { m.position.set(o.x, o.y, R.t.c(o.x)); m.rotation.y = -Math.atan(R.t.c1(o.x)); });
-  place(gates, [R.zone, R.zone + 1].map(i => i * SIM.ZLEN).filter(q => q > 0), (g, q) => { g.position.set(q, R.t.h(q) + 9, R.t.c(q)); g.rotation.y = -Math.atan(R.t.c1(q)); g.children[1].rotation.x = tm * .6; g.children[2].rotation.x = -tm * .8; g.children[1].rotation.y = Math.PI / 2 + Math.sin(tm * .5) * .3; g.children[2].rotation.y = Math.PI / 2 + Math.cos(tm * .6) * .3; });
-  const bst = S[K('best')]; bestP.visible = play && bst > 300 && Math.abs(bst - x) < 420; if (bestP.visible) bestP.position.set(bst, R.t.h(bst) - 4, R.t.c(bst));
+  place(gates, view ? [] : [R.zone, R.zone + 1].map(i => i * SIM.ZLEN).filter(q => q > 0), (g, q) => { g.position.set(q, R.t.h(q) + 9, R.t.c(q)); g.rotation.y = -Math.atan(R.t.c1(q)); g.children[1].rotation.x = tm * .6; g.children[2].rotation.x = -tm * .8; g.children[1].rotation.y = Math.PI / 2 + Math.sin(tm * .5) * .3; g.children[2].rotation.y = Math.PI / 2 + Math.cos(tm * .6) * .3; });
+  const bst = S[K('best')]; bestP.visible = play && !view && bst > 300 && Math.abs(bst - x) < 420; if (bestP.visible) bestP.position.set(bst, R.t.h(bst) - 4, R.t.c(bst));
   Object.values(beast).forEach(m => m.visible = false); pillars.forEach(m => m.visible = false);
   if (mode === 'dex') { const m = beast[dexI], known = S.known.includes(PALS[dexI].z) || maker; m.visible = true; m.material.uniforms.uSil.value = known ? 0 : 1; const s = [1.02, .88, 1, .95, 1.12, .86][dexI] * (1 - show * .12); m.position.set(x + 46, y + 9 + Math.sin(tm * .8) * .8 + (dexI === 2 ? 4 : 0), -16); m.rotation.set(0, [-.62, -.6, 0, -.9, .12, .1][dexI] + Math.sin(tm * .4) * .16, [.2, .1, 0, 0, 0, 0][dexI]); m.scale.setScalar(s); }
-  else if (!idle) R.beasts.slice(0, 2).forEach((b, i) => { const m = beast[b.zone]; m.visible = true; m.material.uniforms.uSil.value = 0; const t = b.met ? R.time - b.met : 0; m.position.set(b.x + t * 26, b.y + Math.sin(tm * .9 + b.x) * .8 + t * t * 9, R.t.c(b.x) - t * 14); m.rotation.set(0, t * .1, b.met ? Math.min(.5, t * .5) : 0); m.scale.setScalar(.82); if (!b.met) { pillars[i].visible = true; pillars[i].position.set(b.x, R.t.h(b.x) - 2, R.t.c(b.x)); } });
+  else if (!idle && !view) R.beasts.slice(0, 2).forEach((b, i) => { const m = beast[b.zone]; m.visible = true; m.material.uniforms.uSil.value = 0; const t = b.met ? R.time - b.met : 0; m.position.set(b.x + t * 26, b.y + Math.sin(tm * .9 + b.x) * .8 + t * t * 9, R.t.c(b.x) - t * 14); m.rotation.set(0, t * .1, b.met ? Math.min(.5, t * .5) : 0); m.scale.setScalar(.82); if (!b.met) { pillars[i].visible = true; pillars[i].position.set(b.x, R.t.h(b.x) - 2, R.t.c(b.x)); } });
 
   if (play && R.time < 14 && S.pal === 'cetus' && !beast[0].visible && (R.carry > 0 || ridT > 0)) { ridT = R.carry > 0 ? 1.6 : ridT - dt; const m = beast[0], o = 1.6 - ridT; m.visible = true; m.material.uniforms.uSil.value = 0; m.position.set(x + 3 + o * 24, y - 4.4 + o * o * 10, cx + 3 * c1 - o * 12); m.rotation.set(rayRoll, yaw, pit * .6 + o * .3); m.scale.setScalar(.95); }
 
   /* 그림자와 떨어질 자리 */
-  U.uP.value.set(x, cx, idle ? 3 : alt, 0); let land = 0;
-  if (play && !rl && !R.ground && R.air > .28 && !(R.carry > 0)) { const p = R.predict(hold); if (p && p.t > .12) { const ok = p.q < R.pq() && p.s < -.06 && !R.thorns.some(o => !o.hit && !o.y && Math.abs(o.x - p.x) < o.w); land = 1; U.uLand.value.set(p.x, R.t.c(p.x), ok ? .95 : .4, ok ? 1 : 0); } } if (!land) U.uLand.value.z *= .7;
+  if (view) U.uP.value.set(ray.position.x, ray.position.z, view.land ? view.alt : 99, 0); else U.uP.value.set(x, cx, idle ? 3 : alt, 0); let land = 0;
+  if (play && !view && !rl && !R.ground && R.air > .28 && !(R.carry > 0)) { const p = R.predict(hold); if (p && p.t > .12) { const ok = p.q < R.pq() && p.s < -.06 && !R.thorns.some(o => !o.hit && !o.y && !o.over && Math.abs(o.x - p.x) < o.w); land = 1; U.uLand.value.set(p.x, R.t.c(p.x), ok ? .95 : .4, ok ? 1 : 0); } } if (!land) U.uLand.value.z *= .7;
   U.uPath.value = idle ? .5 : 1; U.uScroll.value = x;
 
   /* 카메라 */
@@ -421,12 +437,13 @@ function draw(dt, rdt) {
     // 레일 카메라. 타고 내릴 때 0.5초에 걸쳐 섞는다
     if (S.cam && rk > 0) { const o = lastRail, qx = x - 19, off = y - R.railY(o, x); vA.set(qx, R.railY(o, qx) + off * .9 + Math.cos(A) * 8.5, R.t.c(qx) + Math.sin(A) * 8.5); vB.set(x + 24, R.railY(o, x + 24) + off * .9 - Math.cos(A) * 3, R.t.c(x + 24) - Math.sin(A) * 3); a3.lerp(vA, rk); b3.lerp(vB, rk); }
     fov = 60 + cl((sp - 30) / 50, 0, 1) * (S.cam ? 12 : 4) + (S.cam ? U.uFl.value * 3 + kick * 5 + rk * 8 : 0); }
+  if (view) { a3.copy(view.p); b3.copy(view.t); fov = view.fov; jump = true; camRoll = 0; if (view.cut) cam.fov = fov; }
   // 기울기: 땅에서는 길을 따라 눕고, 레일에서는 끝까지 함께 돈다
   const cinema = cineB && cineT > 0, look = R.t.bank(x + 8); if (rl) camRoll = mix(camRoll, S.cam ? ra.A : 0, ease(9, dt)); else { camRoll -= Math.round(camRoll / 6.28319) * 6.28319; camRoll = mix(camRoll, idle || cinema ? 0 : look * (S.cam ? .72 : .07) * (hop ? .75 : 1), ease(hop ? 3 : 5, rdt)); }
-  const k = jump ? 1 : cineB && cineT > 0 ? ease(3.2, rdt) : idle ? ease(4, rdt) : 1; 
+  if (view) camRoll = 0; const k = jump ? 1 : cineB && cineT > 0 ? ease(3.2, rdt) : idle ? ease(4, rdt) : 1; 
   if (!idle && !jump && !(cineB && cineT > 0) && blendT > 0) { blendT = Math.max(0, blendT - rdt); const e = ease(5 / (blendT * 3 + .15), rdt); cp.lerp(a3, e); ct.lerp(b3, e); } else { cp.lerp(a3, k); ct.lerp(b3, k); } jump = false;
   shake = Math.max(0, shake - rdt * 2.6); const q = shake * shake * (S.cam ? 1.1 : .12); cam.position.set(cp.x + rnd(q), cp.y + rnd(q), cp.z + rnd(q)); cam.fov = mix(cam.fov, fov, ease(4, rdt)); cam.updateProjectionMatrix(); cam.up.set(0, Math.cos(camRoll), Math.sin(camRoll)); cam.lookAt(ct); sky.position.copy(cam.position);
-  drawMom(rdt); gl.render(scene, cam); drawFx(rdt);
+  drawMom(rdt); gl.render(scene, cam); drawFx();
 }
 let blendT = 0, last = 0, frames = 0, sumMs = 0, nMs = 0, tryMs = 0, keepD = 1, tuned = false;
 function step(rdt) {
@@ -434,7 +451,7 @@ function step(rdt) {
   slow = mix(slow, slowTo, ease(slowTo < slow ? 20 : 2.4, rdt)); stop = Math.max(0, stop - rdt); const dt = rdt * (mode === 'play' ? slow * (stop > 0 ? .12 : 1) : 1);
   if (mode === 'play') { acc += dt; const h = 1 / 120; while (acc >= h && mode === 'play') { acc -= h; R.step(h, hold); if (R.ev.length) events(); }
     if ((qT += rdt) > .5) { qT = 0; quests(); if (!passed && S[K('best')] > 300 && R.x > S[K('best')]) { passed = true; toast('최고 기록 돌파', fmt(S[K('best')]) + 'm를 넘었다'); SND.buy(); } if (R.x < 100) passed = false; } hud(); }
-  else if (mode === 'end') { if (!S[K('end')] && endT < .8 && endT + rdt >= .8) { SND.mom(36, .06); toSun(b3, -.05, .1, 190); for (const s of [26, 9]) puff(b3.x, b3.y, b3.z - R.t.c(b3.x), 0, 0, 0, s, U.uGlow.value, 1.5, 1, 0); } endT += rdt; R.rail = null; overV *= 1 - ease(1.5, rdt); const s = R.t.d(R.x), c = 1 / Math.hypot(1, s); R.x += overV * c * rdt; const g = R.t.h(R.x); if (R.y > g + .05) { R.vy -= 30 * rdt; R.y = Math.max(g, R.y + R.vy * rdt); R.vx = overV; } else { R.y = g; R.ground = true; R.vx = overV * c; R.vy = overV * s * c; } if (endT > 1.5) finish(); }
+  else if (mode === 'end') { if (!S[K('end')] && endT < .8 && endT + rdt >= .8) { SND.mom(36, .06); toSun(b3, -.05, .1, 190); for (const s of [26, 9]) puff(b3.x, b3.y, b3.z - R.t.c(b3.x), 0, 0, 0, s, U.uGlow.value, 1.5, 1, 0); } endT += rdt; if (R.act) { if (endT > 1.5) finish(); draw(dt, rdt); return; } R.rail = null; overV *= 1 - ease(1.5, rdt); const s = R.t.d(R.x), c = 1 / Math.hypot(1, s); R.x += overV * c * rdt; const g = R.t.h(R.x); if (R.y > g + .05) { R.vy -= 30 * rdt; R.y = Math.max(g, R.y + R.vy * rdt); R.vx = overV; } else { R.y = g; R.ground = true; R.vx = overV * c; R.vy = overV * s * c; } if (endT > 1.5) finish(); }
   else if (mode === 'intro' || mode === 'finale') story(rdt);
   draw(dt, rdt);
 }
@@ -445,6 +462,6 @@ function loop(t) {
   step(rdt);
 }
 size(); SND.mute(S.mute); home(); document.body.classList.add('ready'); requestAnimationFrame(loop);
-if (/^(localhost|127\.)/.test(location.hostname)) window.DBG = { S, view() { const v = ray.position.clone().project(cam); return [v.x, v.y, camRoll, Math.atan2(ct.z - cp.z, ct.x - cp.x), Math.atan2(ct.y - cp.y, 40), cam.position.y - hgt(cam.position.x, cam.position.z - R.t.c(cam.position.x))]; }, get R() { return R; }, get tale() { return [mode, tale, sunF, mom.position.clone().project(cam).toArray().map(v => +v.toFixed(2)), mom.visible]; }, finale, start, home, step, sheet, save, bot(sec, warp) { // 스스로 달려 보는 시험용
-  for (let i = 0; i < sec * 60; i++) { if (mode !== 'play') break; const a = R.predict(false), b = R.predict(true), s = R.t.d(R.x); hold = R.ground ? s < -.03 : !!((b && b.s < -.12 && b.q < .4 && !(a && a.s < -.15 && a.q < .25))); if (warp) { R.sun = R.sunMax; } acc = 0; for (let j = 0; j < 2; j++) { R.step(1 / 120, hold); if (R.ev.length) events(); } if (cineT > 0 && warp !== 2) { cineT = 0; cineB = null; slow = slowTo = 1; document.body.classList.remove('cine'); } else if (cineT > 0) return 'cine'; if (i % 6 === 0) draw(.1, .1); } hud(); draw(.016, .016); return [R.x | 0, R.stat]; }, warp(i) { R.x = i * SIM.ZLEN + 40; R.y = R.t.h(R.x) + 1; R.vx = 45; R.zone = i; R.sun = R.sunMax; terrain(R.x, true); jump = true; paint(zi(i), 1, 0, 10); }, set hold(v) { hold = v; }, set paused(v) { paused = v; }, road(m) { S.map = m; home(); }, SIM, PROPS, ROADS, cur, setDex(i) { dexI = i; drawDex(); }, set maker(v) { maker = v; } };
+if (/^(localhost|127\.)/.test(location.hostname)) window.DBG = { S, eye() { const v = ray.position.clone().project(cam); return [v.x, v.y, camRoll, Math.atan2(ct.z - cp.z, ct.x - cp.x), Math.atan2(ct.y - cp.y, 40), cam.position.y - hgt(cam.position.x, cam.position.z - R.t.c(cam.position.x))]; }, get R() { return R; }, get tale() { return [mode, tale, sunF, mom.position.clone().project(cam).toArray().map(v => +v.toFixed(2)), mom.visible]; }, finale, start, home, step, sheet, save, bot(sec, warp) { // 스스로 달려 보는 시험용
+  for (let i = 0; i < sec * 60; i++) { if (mode !== 'play') break; const a = R.predict(false), b = R.predict(true), s = R.t.d(R.x); hold = R.act ? !!R.act.d.bot(R.act, R, 0) : R.ground ? s < -.03 : !!((b && b.s < -.12 && b.q < .4 && !(a && a.s < -.15 && a.q < .25))); if (warp) { R.sun = R.sunMax; } acc = 0; for (let j = 0; j < 2; j++) { if (R.act) hold = !!R.act.d.bot(R.act, R, 0); R.step(1 / 120, hold); if (R.ev.length) events(); } if (cineT > 0 && warp !== 2) { cineT = 0; cineB = null; slow = slowTo = 1; document.body.classList.remove('cine'); } else if (cineT > 0) return 'cine'; if (i % 6 === 0) draw(.1, .1); } hud(); draw(.016, .016); return [R.x | 0, R.stat]; }, warp(i) { R.x = i * SIM.ZLEN + 40; R.y = R.t.h(R.x) + 1; R.vx = 45; R.zone = i; R.sun = R.sunMax; terrain(R.x, true); jump = true; paint(zi(i), 1, 0, 10); }, set hold(v) { hold = v; }, set paused(v) { paused = v; }, road(m) { S.map = m; home(); }, act(m, lv, sec) { S.map = m; S[K('intro')] = 1; home(); start(); const n = zones(); R.x = (lv ? n - 1 : 1) * SIM.ZLEN + (lv && n === 3 ? 425 : 25); R.zone = Math.floor(R.x / SIM.ZLEN); R.y = R.t.h(R.x) + 1; R.sun = R.sunMax; paint(zi(R.zone), 1, 0, 10); R.step(1 / 120, false); events(); return this.bot(sec || 4, 1); }, get view() { return view; }, SIM, PROPS, ROADS, cur, setDex(i) { dexI = i; drawDex(); }, set maker(v) { maker = v; } };
 })();

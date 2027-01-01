@@ -34,7 +34,24 @@
       if (heat > .45 && b % 2 === 1) tone(6800 + 900 * (b % 3), next, .035, .02, 'square', .1);
       if (heat > .1) { const s = [0, 2, 4, 3, 1, 4, 2, 5, 0, 3, 4, 6, 1, 4, 3, 2][b]; if (heat > .6 || b % 2 === 0) tone(hz(deg(s, lead)), next, .26, .032 + .03 * heat, 'triangle', .9); }
       next += st; } }
-  window.SND = { init, setZone, setLive: v => live = v, mute(v) { on = !v; if (ac) out.gain.setTargetAtTime(on ? .8 : 0, ac.currentTime, .05); }, hush: v => { if (ac) v ? ac.suspend() : ac.resume(); },
+  // 특별한 구간의 소리
+  function act(k, n = 0) {
+    if (!ac) return; const t = ac.currentTime, z = ROOT[zone];
+    if (k === 'pass') bell(deg(Math.min(n, 12), 24), .05, .5);
+    else if (k === 'parry') { thump(.3, 170); bell(deg([0, 2, 4, 5, 4, 7, 5, 9][n % 8], 24), .17, .9); tone(hz(deg([0, 2, 4, 5, 4, 7, 5, 9][n % 8], 12)), t, .25, .07, 'square', .5); }
+    else if (k === 'beat') { if (n % 4 === 0) tone(120, t, .2, .3, 'sine', .05, 36); else if (n % 2 === 0) tone(7200, t, .04, .03, 'square', .1); if (n % 8 === 0) tone(hz(z - 12 + CH[zone][(n >> 3) % 4] % 12), t, .9, .14, 'triangle', .2); }
+    else if (k === 'whiff') tone(300, t, .08, .03, 'sine', .1, 180);
+    else if (k === 'warn') { tone(760, t, .09, .05, 'square', .3); tone(760, t + .12, .09, .05, 'square', .3); }
+    else if (k === 'eye') { tone(1480, t, .7, .05, 'sawtooth', .8, 1390); tone(1571, t, .7, .05, 'sawtooth', .8, 1660); tone(62, t, .8, .3, 'sine', .3, 40); }
+    else if (k === 'aflip') { tone(240, t, .16, .09, 'triangle', .4, 620); bell(deg(5), .03, .3); }
+    else if (k === 'ajump') tone(200, t, .22, .1, 'triangle', .3, 520); else if (k === 'land') thump(.2, 100);
+    else if (k === 'agrab') { bell(deg(3 + n % 5, 24), .11, .8); tone(420, t, .12, .05, 'triangle', .4, 300); }
+    else if (k === 'atap') { thump(.25, 190); tone(330, t, .1, .06, 'triangle', .3, 660); }
+    else if (k === 'full') { bell(deg(7, 24), .09, .35); } else if (k === 'dash') { thump(.6, 190); tone(140, t, .5, .14, 'sawtooth', .7, 900); }
+    else if (k === 'smash') { thump(.65, 90); [9, 11, 13, 8, 12].forEach((d, i) => bell(deg(d, 36), .07, .7, i * .028)); tone(2400, t, .2, .05, 'square', .6, 300); }
+    else if (k === 'start') { thump(.6, 120); tone(hz(z), t, 1.1, .14, 'sawtooth', .9, hz(z + 12)); [0, 3, 5].forEach((d, i) => bell(deg(d, 12), .12, 1.6, i * .09)); }
+  }
+  window.SND = { init, act, setZone, setLive: v => live = v, mute(v) { on = !v; if (ac) out.gain.setTargetAtTime(on ? .8 : 0, ac.currentTime, .05); }, hush: v => { if (ac) v ? ac.suspend() : ac.resume(); },
     frame(sp, ground, h, hold) { if (!ac) return; const t = ac.currentTime, k = Math.min(1, sp / 75); heat = h;
       wind.g.gain.setTargetAtTime(live ? .015 + .13 * k * k * (ground ? .55 : 1) : .012, t, .08); wind.b.frequency.setTargetAtTime(260 + 1100 * k, t, .1);
       slide.g.gain.setTargetAtTime(live && ground ? .02 + .07 * k + (hold ? .035 : 0) : 0, t, .035); slide.b.frequency.setTargetAtTime(1300 + 2600 * k, t, .06);

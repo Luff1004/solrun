@@ -19,7 +19,9 @@
 
   const u = v => ({ value: v }), col = () => u(new T.Color());
   const U = { uTime:u(0), uSun:u(new T.Vector3()), uTop:col(), uHor:col(), uLit:col(), uShade:col(), uSunC:col(), uGlow:col(), uProp:col(), uPc:col(), uHz:u(1),
-    uMat:u(new T.Vector4()), uRip:u(1), uStar:u(0), uNight:u(0), uP:u(new T.Vector4()), uLand:u(new T.Vector4()), uScroll:u(0), uPath:u(1), uFl:u(0), uMoon:u(0), uBr:u(.09), uFog:u(1), uMat2:u(new T.Vector4()), uO:u(new T.Vector3()) };
+    uMat:u(new T.Vector4()), uRip:u(1), uStar:u(0), uNight:u(0), uP:u(new T.Vector4()), uLand:u(new T.Vector4()), uScroll:u(0), uPath:u(1), uFl:u(0), uMoon:u(0), uBr:u(.09), uFog:u(1), uMat2:u(new T.Vector4()), uO:u(new T.Vector3()), uEat:u(new T.Vector4()) };
+  // 블랙홀이 땅을 뜯어 삼키는 모양: uEat = 뜯기기 시작하는 x, 구멍의 x와 y, 켜짐
+  const EAT = `uniform vec4 uEat;vec3 eat(vec3 p){if(uEat.w<.5)return p;float k=clamp((uEat.x-p.x)/250.,0.,1.);vec2 i=floor(p.xz/vec2(9.,11.));float h=fract(sin(dot(i,vec2(12.9898,78.233)))*43758.5453);float l=smoothstep(.0,.3,k);p.y+=l*(1.-k)*h*46.;p.x+=l*(h-.5)*14.;return mix(p,vec3(uEat.y,uEat.z,0.),k*k*(3.-2.*k));}`;
 
   const COM = `
   uniform float uTime,uRip,uStar,uNight,uScroll,uPath,uFl,uMoon,uBr,uFog; uniform vec4 uMat2; uniform vec3 uSun,uTop,uHor,uLit,uShade,uSunC,uGlow,uProp,uPc; uniform float uHz; uniform vec4 uMat,uP,uLand;
@@ -99,7 +101,7 @@
       gl_FragColor=vec4(c,1.);}` });
 
   const land = () => mk({ side: T.DoubleSide,
-    vertexShader: `attribute float aS,aL;varying vec3 w,n;varying float s,l;void main(){l=aL;vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;n=normal;s=aS;gl_Position=projectionMatrix*viewMatrix*q;}`,
+    vertexShader: EAT + `attribute float aS,aL;varying vec3 w,n;varying float s,l;void main(){l=aL;vec4 q=modelMatrix*vec4(position,1.);q.xyz=eat(q.xyz);w=q.xyz;n=normal;s=aS;gl_Position=projectionMatrix*viewMatrix*q;}`,
     fragmentShader: `varying vec3 w,n;varying float s,l;
     void main(){vec3 rel=w-cameraPosition;float d=length(rel);vec3 V=-rel/d;vec3 N=normalize(n);vec2 p=vec2(mod(w.x,2600.),w.z);
       float near=exp(-d*.011),w1=ns(p*.11);
@@ -139,7 +141,7 @@
       gl_FragColor=vec4(fog(c,rel),1.);}` });
 
   const prop = () => mk({ side: T.DoubleSide,
-    vertexShader: `attribute float aE;varying vec3 w;varying float e,y;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;e=aE;y=position.y;gl_Position=projectionMatrix*viewMatrix*q;}`,
+    vertexShader: EAT + `attribute float aE;varying vec3 w;varying float e,y;void main(){vec4 q=modelMatrix*vec4(position,1.);w=q.xyz;e=aE;y=position.y;gl_Position=projectionMatrix*viewMatrix*q;}`,
     fragmentShader: `varying vec3 w;varying float e,y;void main(){vec3 N=normalize(cross(dFdx(w),dFdy(w)));vec3 rel=w-cameraPosition;if(dot(N,rel)>0.)N=-N;
       float li=smoothstep(-.3,.9,dot(N,L));vec3 c=mix(mix(uShade,uProp,.35),mix(uProp,uLit,.35),li);
       c*=.9+.16*ns(w.xy*.7);c=mix(mix(uShade,uLit,.35),c,smoothstep(-3.,5.,y));
@@ -206,11 +208,6 @@
       else a=.95;
       float d=length(w-cameraPosition);a*=uA*exp(-pow(d/420.,2.));gl_FragColor=vec4(mix(c,vec3(1.),uKd>1.5?.35:0.)*a,a*(uKd>1.5?.8:.25));}` }, blend));
 
-  // 넘으면 안 되는 높이: 길 위에 얇게 깔린 막
-  const veil = () => mk(Object.assign({ side: T.DoubleSide, uniforms: { uA: u(0) },
-    vertexShader: `varying vec2 v;varying vec3 w;void main(){v=uv;w=position;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
-    fragmentShader: `uniform float uA;varying vec2 v;varying vec3 w;void main(){float n=fb(vec2(w.x*.06-uTime*.5,w.z*.09));float a=smoothstep(.34,.75,n)*.5+smoothstep(.02,.0,abs(fract(w.x*.05-uTime*.3)-.5))*.0;a+=smoothstep(.03,.0,abs(abs(v.y-.5)-.46))*.55;a*=smoothstep(0.,.06,v.y)*smoothstep(1.,.94,v.y)*uA*exp(-length(w-cameraPosition)*.005);gl_FragColor=vec4(uGlow*a,a*.4);}` }, blend));
-
   const pts = () => mk(Object.assign({ uniforms: { uPx: u(1) },
     vertexShader: `attribute vec4 c;attribute vec2 z;uniform float uPx;varying vec4 k;varying float ad;void main(){k=c;ad=z.y;vec4 q=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*q;gl_PointSize=min(z.x*uPx/-q.z,uPx*.2);}`,
     fragmentShader: `varying vec4 k;varying float ad;void main(){float r=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,ad>.5?.0:.45,r);a=(ad>.5?a*a:a)*k.a;gl_FragColor=vec4(k.rgb*a,a*(1.-ad));}` }, blend));
@@ -229,5 +226,5 @@
   const shard = () => mk({ vertexShader: `varying vec3 w;void main(){vec4 q=modelMatrix*instanceMatrix*vec4(position,1.);w=q.xyz;gl_Position=projectionMatrix*viewMatrix*q;}`,
     fragmentShader: `varying vec3 w;void main(){vec3 N=normalize(cross(dFdx(w),dFdy(w)));float l=.5+.5*dot(N,normalize(vec3(-.4,.7,.6)));gl_FragColor=vec4(mix(uGlow*.72,vec3(1.),l*l),1.);}` });
 
-  window.LOOK = { PAL, U, sky, land, prop, spirit, ray, beam, veil, pts, amb, rib, shard };
+  window.LOOK = { mk, ORB, PAL, U, sky, land, prop, spirit, ray, beam, pts, amb, rib, shard };
 })();

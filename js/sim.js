@@ -1,6 +1,6 @@
 // 물리와 규칙만 담은 파일. 화면이 없어도 돌아간다 (tools/bot.js 가 그대로 불러 쓴다).
 (function (root) {
-  const W = typeof module !== 'undefined' ? require('./worlds.js') : root.WORLDS;
+  const W = typeof module !== 'undefined' ? require('./worlds.js') : root.WORLDS, AC = typeof module !== 'undefined' ? require('./acts.js') : root.ACTS;
   const ZONES = [
     { id: 'amber',    name: 'AMBER',    ko: '호박색 사막',   L: [66, 92],  A: [12, 17], g: 1 },
     { id: 'rose',     name: 'ROSE',     ko: '바람이 솟는 곳', L: [60, 96],  A: [12, 19], g: 1,    lift: 'wind' },
@@ -16,6 +16,7 @@
     { id: 'bone',   name: 'BONE',   ko: '거인이 누운 곳',   L: [50, 80],  A: [14, 21], g: 1.05, lift: 'ring' },
     { id: 'umbra',  name: 'UMBRA',  ko: '달의 뒷면',       L: [50, 126], A: [13, 28], g: .95,  lift: 'vent' }
   ];
+  const TRAPS = [['thorn', 1], ['twin', 3], ['fire', 2], ['ball', 5], ['bolt', 6], ['orbit', 8], ['hunt', 11]];
   const ZLEN = 1300, G = 28, PRESS = 3.1, FLARE_AT = 5;
 
   function rng(seed) {
@@ -30,6 +31,12 @@
   // 길마다 구역 수와 시작 번호. 0 = SUN, 1 = MOON, 그 뒤로는 worlds.js
   const MAPS = [{ off: 0, n: 6 }, { off: 6, n: 6 }]; W.forEach(w => { MAPS.push({ off: ZONES.length, n: w.zones.length, w }); w.zones.forEach(z => ZONES.push(z)); });
   const zoneDef = (i, m) => ZONES[MAPS[m].off + i % MAPS[m].n];
+  // 특별한 구간이 놓이는 자리. 세 구역짜리 길은 둘째 구역 전부와 셋째 구역 가운데, 네 구역짜리는 둘째와 넷째
+  function span(x, m) {
+    if (m < 2 || x < 0) return null; const i = zoneAt(x), n = MAPS[m].n, k = i % n, o = i * ZLEN;
+    return k === 1 ? { x0: o + 20, x1: o + 1260, lv: 0 } : n === 3 && k === 2 ? { x0: o + 420, x1: o + 1120, lv: 1 } : n === 4 && k === 3 ? { x0: o + 20, x1: o + 1200, lv: 1 } : null;
+  }
+  const near = (x, m, a, b) => { for (const q of [x - b, x, x + a]) { const s = span(q, m); if (s && x > s.x0 - a && x < s.x1 + b) return true; } return false; };   // 앞으로 a, 뒤로 b 만큼 여유를 둔 자리
 
   class Terrain {
     constructor(seed, map) {
@@ -41,6 +48,7 @@
     grow(x) {
       while (this.p[this.p.length - 1].x < x + 10) {
         const q = this.p[this.p.length - 1], z = zoneDef(zoneAt(q.x), this.map), r = this.r;
+        if (near(q.x, this.map, 70, 0)) { const e = span(q.x + 70, this.map) || span(q.x, this.map); this.p.push({ x: q.x < e.x0 - 5 ? e.x0 : Math.min(q.x + 60, Math.max(q.x + 20, e.x1)), y: 0 }); this.up = true; continue; }
         const half = (z.L[0] + (z.L[1] - z.L[0]) * r()) / 2, amp = z.A[0] + (z.A[1] - z.A[0]) * r();
         const k = Math.min(1, half * 2 / 74);   // 짧은 언덕이 너무 가팔라지지 않게
         this.p.push({ x: q.x + half, y: this.up ? q.y + amp * k : Math.min(q.y - 7, -1.5 + 3 * r()) });
@@ -61,8 +69,9 @@
     c(x) {
       if (x < 40) return 0;
       const z = x / ZLEN, i = Math.floor(z), b0 = zoneDef(i, this.map).b, k = b0 + (zoneDef(i + 1, this.map).b - b0) * sm(.8, 1, z - i);
-      return sm(40, 300, x) * k * (24 * Math.sin(x / 66 + this.f1) * (.62 + .38 * Math.sin(x / 390 + this.f2)) + 20 * Math.sin(x / 150 + this.f2));
+      return sm(40, 300, x) * k * this.calm(x) * (24 * Math.sin(x / 66 + this.f1) * (.62 + .38 * Math.sin(x / 390 + this.f2)) + 20 * Math.sin(x / 150 + this.f2));
     }
+    calm(x) { if (this.map < 2) return 1; const i = zoneAt(x); let k = 1; for (const q of [i * ZLEN + 600, i * ZLEN + 1310]) { const s = span(q, this.map); if (s) k = Math.min(k, 1 - sm(s.x0 - 160, s.x0 - 10, x) * (1 - sm(s.x1 + 10, s.x1 + 160, x))); } const b = span(i * ZLEN - 60, this.map) || span(i * ZLEN - 120, this.map); if (b) k = Math.min(k, sm(b.x1 + 10, b.x1 + 160, x)); return k; }   // 특별한 구간에서는 길이 곧다
     c1(x) { return (this.c(x + 1) - this.c(x - 1)) / 2; }
     bank(x) { const b = (this.c(x + 5) - 2 * this.c(x) + this.c(x - 5)) / 25 * 215; return .98 * Math.tanh(b / .98); }   // + 면 오른쪽으로 눕는다
     h(x) { const i = this.seg(x), a = this.p[i], b = this.p[i + 1], t = Math.max(0, (x - a.x) / (b.x - a.x));
@@ -76,12 +85,12 @@
     constructor(seed, cfg) {
       this.cfg = cfg = Object.assign({ wing: 0, weight: 0, sun: 0, magnet: 0, ray: 'sol', pal: '', known: [], map: 0 }, cfg);
       this.map = cfg.map || 0; this.w = MAPS[this.map].w; const rk = this.rk = (W.find(w => w.ray.id === cfg.ray) || { ray: { k: {} } }).ray.k;
-      this.thorns = []; this.gates = []; this.guard = cfg.ray === 'koi' ? 3 : rk.guard || 0; this.haz = 0; this.gk = this.tk = 1; this.burn = 0; this.dark = -160; this.sp = ''; this.t = new Terrain(seed, this.map); this.r = rng(seed ^ 0x51ab);
+      this.thorns = []; this.act = null; this.guard = cfg.ray === 'koi' ? 3 : rk.guard || 0; this.t = new Terrain(seed, this.map); this.r = rng(seed ^ 0x51ab);
       this.x = 0; this.y = this.t.h(0); this.vx = 27; this.vy = 0; this.time = 0;
       this.ground = true; this.air = 0; this.apex = 0;
       this.sunMax = 36 + cfg.sun * 1.5 + (rk.sun || 0); this.sun = this.sunMax;
       this.combo = 0; this.flare = false; this.light = 0; this.zone = 0;
-      this.stat = { perfect: 0, bestCombo: 0, flares: 0, height: 0, shards: 0, pops: 0, rails: 0, top: 0, beasts: 0, leaps: 0, ouch: 0 };
+      this.stat = { perfect: 0, bestCombo: 0, flares: 0, height: 0, shards: 0, pops: 0, rails: 0, top: 0, beasts: 0, leaps: 0, ouch: 0, dodges: 0, acts: 0 };
       this.items = []; this.lifts = []; this.beasts = []; this.doors = []; this.rails = []; this.rail = null; this.held = 0; this.popAt = -99; this.made = 0; this.zmade = -1;
       this.ev = []; this.over = false; this.saved = cfg.pal === 'medusa'; this.shield = 1; this.nextEye = 0;
       this.carry = cfg.pal === 'cetus' ? 800 : 0;
@@ -97,12 +106,9 @@
       T.grow(this.x + 520);
       for (; this.made < T.p.length - 3; this.made++) {
         const a = T.p[this.made], b = T.p[this.made + 1];
-        if (a.x < 40) continue;
+        if (a.x < 40 || this.map > 1 && (near(a.x, this.map, 60, 30) || near(b.x, this.map, 60, 30))) continue;
         const w = b.x - a.x, down = b.y < a.y, zi = zoneAt(a.x), z = zoneDef(zi, this.map);
-        if (this.map && !down && a.x > 240 && r() < (this.w ? Math.min(.86, this.w.th + zi * .05 + (z.sp === 'rings' || z.sp === 'dust' ? .12 : 0)) : Math.min(.8, .42 + zi * .07)) && !this.rails.some(o => b.x > o.x0 - 14 && b.x < o.x1 + 20)) { if (!this.lastTh || b.x - this.lastTh > 175 - Math.min(75, zi * 14 + (this.w ? 6 + this.map * 2.6 : 0))) { this.lastTh = b.x; this.thorns.push({ x: b.x + 4, w: 3.6 + Math.min(1.8, zi * .3), s: r() }); } }
-        if (z.sp === 'mine' && !down && a.x > 240 && r() < .62) this.thorns.push({ x: b.x + 22 + 26 * r(), w: 2.6, s: r(), y: b.y + 3.5 + 8 * r() });
-        if (z.sp === 'warp' && !down && r() < .6) this.gates.push({ k: 'gate', x: b.x + 12, y: b.y + 8 + 7 * r() });
-        if (z.sp === 'doors' && !down && a.x > 200 && a.x - (this.lastD || 0) > 210) { this.lastD = a.x; const hi = r() < .5; for (const up of [0, 1]) this.gates.push({ k: (up === 1) === hi ? 'white' : 'black', x: b.x + 12, y: b.y + (up ? 21 : 3) }); }
+        if (this.map && !down && a.x > 240 && r() < (this.w ? Math.min(.88, this.w.th + zi * .05) : Math.min(.8, .42 + zi * .07)) && !this.rails.some(o => b.x > o.x0 - 14 && b.x < o.x1 + 20)) { if (!this.lastTh || b.x - this.lastTh > 175 - Math.min(75, zi * 14 + (this.w ? 6 + this.map * 2.6 : 0))) { this.lastTh = b.x; this.trap(b, zi, a); } }
         if (down && r() < .34) for (let i = 0; i < 6; i++) { const x = a.x + w * (.22 + i * .1); this.items.push({ x, y: T.h(x) + 1.5 }); }
         if (!down && r() < .5) {            // 날아오르는 길을 따라 놓인 빛
           const x0 = a.x + w * .55, s = T.d(x0), n = Math.hypot(1, s), v = 43 + 12 * r(), g = this.g0 * z.g;
@@ -119,21 +125,20 @@
       while (this.zmade < zi) {
         const k = ++this.zmade, bz = (this.w ? k + this.map : k) % 6, id = ZONES[bz].id, cr = this.crest(k * ZLEN + ZLEN * (.45 + .25 * r()));
         const met = this.cfg.known.includes(id);
-        if (r() < (met ? .4 : .85)) this.beasts.push({ zone: bz, x: cr.x + 14, y: cr.y + 13.5 + 3.5 * r() });
-        if (zoneDef(k, this.map).sp === 'rings') { for (let q = 150; q < 1000;) { this.addRail(k * ZLEN + q); q = this.rails[this.rails.length - 1].x1 - k * ZLEN + 90; } }
-        else this.addRail(k * ZLEN + (k ? 180 + 160 * r() : 330)); if (k > 1 && zoneDef(k, this.map).sp !== 'rings') this.addRail(k * ZLEN + 860 + 160 * r());
-        if (this.cfg.pal === 'door') { const c = this.crest(k * ZLEN + 330 + 200 * r()); this.doors.push({ x: c.x + 10, y: c.y + 9 }); }
+        if (!(this.map > 1 && near(cr.x + 14, this.map, 120, 60)) && r() < (met ? .4 : .85)) this.beasts.push({ zone: bz, x: cr.x + 14, y: cr.y + 13.5 + 3.5 * r() });
+        this.addRail(k * ZLEN + (k ? 180 + 160 * r() : 330)); if (k > 1) this.addRail(k * ZLEN + 860 + 160 * r());
+        if (this.cfg.pal === 'door') { const c = this.crest(k * ZLEN + 330 + 200 * r()); if (!(this.map > 1 && near(c.x, this.map, 30, 30))) this.doors.push({ x: c.x + 10, y: c.y + 9 }); }
       }
       const back = this.x - 60, keep = o => o.x > back;
       if (this.items.length && this.items[0].x < back - 60) this.items = this.items.filter(keep);
-      this.lifts = this.lifts.filter(keep); this.beasts = this.beasts.filter(o => o.x > this.x - 160); this.doors = this.doors.filter(keep); this.thorns = this.thorns.filter(keep); this.gates = this.gates.filter(keep); this.rails = this.rails.filter(o => o.x1 > this.x - 90);
+      this.lifts = this.lifts.filter(keep); this.beasts = this.beasts.filter(o => o.x > this.x - 160); this.doors = this.doors.filter(keep); this.thorns = this.thorns.filter(keep); this.rails = this.rails.filter(o => o.x1 > this.x - 90);
     }
     // 비틀림 레일: 꼭대기에서 올라타 축을 감아 돈다
     addRail(x) {
-      const T = this.t, a = this.crest(x), turns = zoneAt(x) > 1 && this.r() < .6 ? 2 : 1, len = turns > 1 ? 280 : 190, x0 = a.x, x1 = x0 + len; T.grow(x1 + 200);
+      const T = this.t, a = this.crest(x), turns = zoneAt(x) > 1 && this.r() < .6 ? 2 : 1, len = turns > 1 ? 280 : 190, x0 = a.x, x1 = x0 + len; if (this.map > 1) for (let q = x0 - 30; q < x1 + 90; q += 30) if (near(q, this.map, 0, 20)) return; T.grow(x1 + 200);
       const o = { x0, x1, y0: a.y, y1: T.h(x1) + 17, lift: 14, turn: (this.r() < .5 ? -1 : 1) * turns };
       for (let n = 0; n < 20; n++) { let ok = true; for (let t = .2; t < 1; t += .04) if (this.railY(o, x0 + len * t) - T.h(x0 + len * t) < 17) ok = false; if (ok) break; o.lift += 2.5; }
-      this.rails.push(o); this.thorns = this.thorns.filter(q => q.x < x0 - 14 || q.x > x1 + 20); this.lifts = this.lifts.filter(l => l.x < x0 - 12 || l.x > x1); this.gates = this.gates.filter(l => l.x < x0 - 12 || l.x > x1); this.items = this.items.filter(q => q.x < x0 || q.x > x1 + 5);
+      this.rails.push(o); this.thorns = this.thorns.filter(q => q.x < x0 - 14 || q.x > x1 + 20); this.lifts = this.lifts.filter(l => l.x < x0 - 12 || l.x > x1); this.items = this.items.filter(q => q.x < x0 || q.x > x1 + 5);
       for (let i = 0; i < 14 * turns; i++) { const q = x0 + len * (.12 + i * .81 / 14 / turns); this.items.push({ x: q, rail: o }); }
     }
     railY(o, x) { const t = (x - o.x0) / (o.x1 - o.x0); return o.y0 + (o.y1 - o.y0) * sm(0, 1, t) + o.lift * Math.sin(Math.PI * Math.pow(Math.max(0, Math.min(1, t)), .75)); }
@@ -142,26 +147,33 @@
     pq() { return .31 - Math.min(.1, this.zone * .013) - (this.w ? this.w.pq : this.map * .035); }      // 완벽한 착지로 치는 폭. 멀리 갈수록 좁다
     crest(x) { this.t.grow(x + 400); const p = this.t.p; let i = p.findIndex(q => q.x > x); if (p[i].y < p[i + 1].y) i++; return p[i]; }
 
-    // 구역마다 하나씩 있는 규칙. haz 는 지금 얼마나 위험한지(0~1), 화면이 이 값을 그린다
-    rule(dt, hold, z, nz) {
-      const p = z.sp, gap = this.y - this.t.h(this.x), free = !this.rail && this.carry <= 0, last = nz > 1; let h = 0; this.gk = this.tk = 1; this.leak = 0;
-      if (p !== this.sp) { this.sp = p; this.phase = 0; this.burn = 0; this.dark = this.x - 190; } this.phase += dt; const t = this.phase;
-      if (p === 'hot') { this.burn = Math.max(0, Math.min(1.7, this.burn + (this.ground && free ? dt : -dt * 2.2))); h = Math.min(1, this.burn / 1.1); if (this.burn > 1.1) this.leak = 2.4; }
-      else if (p === 'acid') { h = free ? Math.max(0, Math.min(1, (gap - 12) / 10)) : 0; if (h >= 1) this.leak = 2.2; }
-      else if (p === 'gust') { const u = t % 6; this.wind = u < 2.6 ? 1 : u < 3.2 ? 0 : u < 5.2 ? -1 : 0; this.gk = this.wind > 0 ? .6 : this.wind < 0 ? 1.55 : 1; h = this.wind < 0 ? 1 : 0; }
-      else if (p === 'crush') { const u = Math.max(0, Math.sin(t * 1.15)); this.gk = 1 + .75 * u * u; h = u * u; }
-      else if (p === 'head') { h = free ? Math.max(0, Math.min(1, (gap - 11) / 9)) : 0; if (h >= 1) this.vx -= 15 * dt; }
-      else if (p === 'warp') this.leak = last ? .75 : .55;
-      else if (p === 'chase') { const v = (last ? 39 : 35) + Math.min(5, t * .12); this.dark = Math.max(this.dark + v * dt, this.x - 230); if (!free) this.dark = Math.min(this.dark, this.x - 60); h = Math.max(0, Math.min(1, 1 - (this.x - this.dark - 6) / 130)); if (this.x < this.dark) { this.dark = this.x; this.leak = 5; h = 1; } }
-      else if (p === 'push') { if (free && !hold && gap < 7) this.vy += (last ? 92 : 78) * (1 - gap / 7) * dt; }
-      else if (p === 'time') { this.tk = 1 + (last ? .5 : .38) * Math.sin(t * 1.25); h = (this.tk - 1) * 2; }
-      else if (p === 'dark') { const L = last ? 6.2 : 6.6, off = last ? 2.3 : 1.6, u = t % L; h = sm(L - off - .3, L - off, u) * (1 - sm(L - .3, L, u)); }
-      this.haz = h;
+    // 꼭대기의 장애물. 멀리 있는 길일수록 새로운 것이 섞이고 수도 는다
+    //  thorn 가시, twin 겹가시, fire 불기둥(더 높이 뛰기), ball 굴러오는 바위, bolt 높이 날면 맞는 번개, orbit 맴도는 결정, hunt 높이를 따라오는 눈
+    trap(b, zi, a) {
+      const r = this.r, m = this.map, T = this.t, base = { x: b.x + 4, w: 3.6 + Math.min(1.8, zi * .3), s: r() };
+      if (m < 2) { this.thorns.push(base); return; }
+      const ks = TRAPS.filter(t => m >= t[1]), fresh = ks.filter(t => m - t[1] < 2), u = r(), k = u < .34 && fresh.length ? fresh[Math.floor(r() * fresh.length)][0] : ks[Math.floor(r() * ks.length)][0];
+      const o = k === 'thorn' ? base : Object.assign(base, { k });
+      if (k === 'fire') Object.assign(o, { w: 2.2, h: 4.2 }); else if (k === 'ball') Object.assign(o, { w: 2.4, h: 3.4 });
+      else if (k === 'bolt') Object.assign(o, { x: b.x + 26, w: 2, over: 12 }); else if (k === 'orbit') Object.assign(o, { x: b.x + 24, w: 7, y: b.y + 7 }); else if (k === 'hunt') Object.assign(o, { x: b.x + 30, w: 2.6, y: b.y + 8 });
+      this.thorns.push(o); if (k === 'twin') this.thorns.push({ x: b.x + 17, w: 3, s: r(), k: 'twin' });
+      if (m > 4 && zi && r() < Math.min(.5, .12 + m * .025)) this.thorns.push({ x: b.x + 4, w: 3, s: r() });   // 겹치기
+    }
+    touch(o) {
+      const y = this.y, g = y - this.t.h(this.x);
+      if (o.k === 'bolt') return g > o.over;
+      if (o.k === 'orbit') return [0, Math.PI].some(q => Math.hypot(o.x + Math.cos(this.time * 2.4 + o.s * 6 + q) * 5.2 - this.x, o.y + Math.sin(this.time * 2.4 + o.s * 6 + q) * 5.2 - y - .6) < 2.3);
+      if (o.k === 'hunt') return Math.abs(o.y - y - .6) < 2.6;
+      return g < (o.h || .7);
     }
     step(dt, hold) {
       if (this.over) return;
       const T = this.t, c = this.cfg, zi = zoneAt(this.x), z = zoneDef(zi, this.map);
-      this.time += dt; const rdt = dt; if (this.w) { this.rule(dt, hold, z, zi % MAPS[this.map].n); dt *= this.tk; }
+      this.time += dt;
+      if (!this.act && this.map > 1 && !this.rail && this.carry <= 0) { const s = span(this.x, this.map); if (s && this.x >= s.x0 && this.x < s.x1 - 120) { this.combo = 0; this.flare = false; this.act = new AC.Act(this, this.w.act, s.lv, this.x, s.x1); this.ground = false; this.air = 0; this.vy = 0; this.emit('actstart', { id: this.w.act, lv: s.lv }); } }
+      if (this.act) { const A = this.act; A.step(dt, hold); this.y = T.h(this.x) + 1; this.held = 0;
+        if (this.x >= A.x1) { this.act = null; this.stat.acts++; this.ground = false; this.air = .3; this.apex = 0; this.y = T.h(this.x) + 6; this.vx = 50; this.vy = 7; if (!A.hits) { this.light += 25; this.sun = Math.min(this.sunMax, this.sun + 4); } this.emit('actend', { clean: !A.hits, id: A.id }); }
+        this.drain(dt, z); this.populate(); return; }
 
       if (this.carry > 0) {               // 고래가 태워 주는 구간
         this.vx = 78; const ty = T.h(this.x + 20) + 15; this.vy = (ty - this.y) * 2.2;
@@ -180,7 +192,7 @@
           if (this.held > .16 && this.ground && s > .1 && this.popAt !== i) { const q = Math.max(0, 1 - Math.abs(u - .17) / .2); this.popAt = i; this.vy += 3 + 7 * q; this.vx += 2 * q; this.y += .15; if (q > .55) { this.stat.pops++; this.emit('pop', { q }); } }
           this.held = 0;
         }
-        const g = (hold ? this.gp : this.g0) * z.g * this.gk;
+        const g = (hold ? this.gp : this.g0) * z.g;
         this.vy -= g * dt;
         const v = Math.hypot(this.vx, this.vy);
         const cd = (this.ground ? .0030 * (z.slick || 1) : .0012) * (this.flare ? .6 : 1);
@@ -206,10 +218,11 @@
       if (!this.rail && this.carry <= 0) for (const o of this.rails) if (!o.on && this.x >= o.x0 && this.x < o.x0 + 26) {
         o.on = 1; const d = this.y - this.railY(o, this.x); if (d < 17) { this.rail = o; this.off = d; this.railV = Math.hypot(this.vx, this.vy); this.stat.rails++; if (c.ray === 'abyss' || this.rk.rail) this.sun = Math.min(this.sunMax, this.sun + 5); this.emit('rail', { o }); } }
       for (const o of this.thorns) if (!o.hit) {
+        if (o.k === 'hunt' && o.x - this.x < 120 && o.x - this.x > 16) o.y += (this.y + .6 - o.y) * Math.min(1, dt * 1.5);
         if (this.x > o.x + o.w) { o.hit = 2; if (!this.rail && this.carry <= 0) { this.stat.leaps++; this.light += 2; this.sun = Math.min(this.sunMax, this.sun + .5); this.emit('leap'); } }
-        else if (this.x > o.x - o.w && !this.rail && this.carry <= 0 && (o.y ? Math.abs(this.y + .6 - o.y) < 2.5 : this.y - T.h(this.x) < .7)) { o.hit = 1;
+        else if (this.x > o.x - o.w && !this.rail && this.carry <= 0 && this.touch(o)) { o.hit = 1;
           if (this.guard > 0) { this.guard--; this.vy = Math.max(this.vy, 9); this.y += .2; this.ground = false; this.emit('shield'); }
-          else { this.stat.ouch++; this.vx *= .74; this.vy = o.y ? -4 : 8; this.y += .2; this.ground = false; this.air = 0; this.sun -= 2.5; this.combo = 0; if (this.flare) this.emit('flareoff'); this.flare = false; this.emit('thorn'); } } }
+          else { this.stat.ouch++; this.vx *= .74; this.vy = o.y || o.over ? -4 : 8; this.y += .2; this.ground = false; this.air = 0; this.sun -= 2.5; this.combo = 0; if (this.flare) this.emit('flareoff'); this.flare = false; this.emit('thorn'); } } }
       const mag = this.magnet, m2 = mag * mag;
       for (const o of this.items) {
         if (o.got || o.x > this.x + mag + 2) continue;
@@ -228,21 +241,19 @@
       if (!this.rail) for (const d of this.doors) if (!d.on && Math.hypot(d.x - this.x, d.y - this.y) < 8.5) {
         d.on = 1; const y = this.y - T.h(this.x); this.x = Math.floor(this.x) + 500; this.t.grow(this.x + 520); this.y = T.h(this.x) + Math.max(8, y); this.emit('door'); break; }
 
-      if (!this.rail && this.carry <= 0) for (const d of this.gates) if (!d.on && Math.abs(d.x - this.x) < 2.5 && Math.abs(d.y - this.y - .5) < (d.k === 'gate' ? 8 : 7.5)) {
-        d.on = 1; if (d.k === 'gate') { this.sun = Math.min(this.sunMax, this.sun + 2.6); this.light += 2; const v = Math.hypot(this.vx, this.vy), k = (v + 6) / v; this.vx *= k; this.vy *= k; this.emit('gate', d); continue; }
-        const y = this.y - T.h(this.x), j = d.k === 'white' ? 170 : -130; for (const e of this.gates) if (e.x === d.x) e.on = 1; this.x = Math.max(zoneAt(this.x) * ZLEN + 5, this.x + j); T.grow(this.x + 520); this.y = T.h(this.x) + Math.max(6, y); this.ground = false; this.apex = 0; this.populate(); this.emit(d.k); break; }
-
       const nz = zoneAt(this.x);
       if (nz > this.zone) { this.zone = nz; this.shield = 1; this.sun = Math.min(this.sunMax, this.sun + (this.w ? Math.max(6, 13 - nz * 1.5) : Math.max(7, 19 - this.map * 2 - nz * 1.5))); this.emit('zone', { i: nz }); }
 
-      let drain = this.w ? this.w.dr + Math.min(2.8, .1 * nz) : this.map ? 1.04 + Math.min(2.8, .145 * nz) : 1 + Math.min(2.6, .13 * nz); if (this.flare) drain *= .5; if (this.carry > 0 || this.rail) drain = z.sp === 'rings' ? drain * .55 : 0; drain += this.leak || 0;
-      if (c.ray === 'eclipse') drain *= 1.25;
-      this.sun -= drain * rdt;
+      this.drain(dt, z); this.populate();
+    }
+    drain(dt) {
+      const c = this.cfg, nz = this.zone; let k = this.w ? this.w.dr + Math.min(2.8, .1 * nz) : this.map ? 1.04 + Math.min(2.8, .145 * nz) : 1 + Math.min(2.6, .13 * nz);
+      if (this.flare) k *= .5; if (this.carry > 0 || this.rail) k = 0; if (this.act) k = k * .5 + .3; if (c.ray === 'eclipse') k *= 1.25;
+      this.sun -= k * dt;
       if (this.sun <= 0) {
         if (this.saved) { this.saved = false; this.sun = this.sunMax * .5; this.emit('sunrise'); }
         else { this.sun = 0; this.over = true; this.emit('over'); }
       }
-      this.populate();
     }
     land(q, s, n) {
       const long = this.air > .5;
@@ -262,14 +273,14 @@
     }
     // 지금 이대로 떨어지면 어디에 어떻게 닿는가
     predict(hold) {
-      const T = this.t, g = (hold ? this.gp : this.g0) * zoneDef(this.zone, this.map).g * this.gk, dt = 1 / 40, push = this.sp === 'push' && !hold; let x = this.x, y = this.y, vx = this.vx, vy = this.vy;
+      const T = this.t, g = (hold ? this.gp : this.g0) * zoneDef(this.zone, this.map).g, dt = 1 / 40; let x = this.x, y = this.y, vx = this.vx, vy = this.vy;
       for (let i = 0; i < 180; i++) {
-        vy -= g * dt; if (push) { const q = y - T.h(x); if (q < 7) vy += 80 * (1 - q / 7) * dt; } x += vx * dt; y += vy * dt;
+        vy -= g * dt; x += vx * dt; y += vy * dt;
         if (y <= T.h(x)) { const s = T.d(x), n = Math.hypot(1, s); return { x, q: Math.max(0, -(-s * vx + vy) / n) / Math.hypot(vx, vy), s, t: i * dt }; }
       }
       return null;
     }
   }
-  const api = { ZONES, MAPS, ZLEN, Terrain, Run, zoneAt, zoneDef, rng };
+  const api = { ZONES, MAPS, ZLEN, Terrain, Run, zoneAt, zoneDef, rng, span, TRAPS };
   if (typeof module !== 'undefined') module.exports = api; else root.SIM = api;
 })(this);
