@@ -56,12 +56,12 @@ let maker = false;
 
 /* ---------- 무대 ---------- */
 const cv = $('cv'); let gl;
-try { gl = new T.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' }); }
+try { gl = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 'high-performance' }); }
 catch (e) { $('fail').hidden = false; return; }
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(60, 1, .5, 1600);
 let dpr = Math.min(window.devicePixelRatio || 1, 2), W = 1, H = 1;
-const pxs = [];
-function size() { W = innerWidth; H = innerHeight; gl.setPixelRatio(dpr); gl.setSize(W, H, false); cam.aspect = W / H; pxs.forEach(m => m.uniforms.uPx.value = H * dpr * 1.1); }
+const pxs = []; GFX.init(gl, scene);
+function size() { W = innerWidth; H = innerHeight; gl.setPixelRatio(dpr); gl.setSize(W, H, false); GFX.size(W * dpr, H * dpr); cam.aspect = W / H; pxs.forEach(m => m.uniforms.uPx.value = H * dpr * 1.1); }
 addEventListener('resize', size);
 const mesh = (g, m, o) => { const q = new T.Mesh(g, m); q.frustumCulled = false; if (o !== undefined) q.renderOrder = o; scene.add(q); return q; };
 const sky = mesh(new T.SphereGeometry(1000, 40, 24), LOOK.sky(), -10);
@@ -92,7 +92,7 @@ function build(ci) {
   for (const k of ['position', 'normal', 'aS', 'aL']) g.attributes[k].needsUpdate = true;
   c.m.position.x = x0; c.m.visible = true;
   const r = SIM.rng(ci * 7919 + 13), set = PROPS[zi(SIM.zoneAt(x0 + 32))], cnt = r() < .8 ? 1 + (r() < .5) : 0;
-  for (let i = 0; i < cnt; i++) { const x = x0 + r() * CX, z = (r() < .5 && x0 > 260 ? 1 : -1) * ((x0 > -200 && x0 < 260 ? 110 : 42) + Math.pow(r(), 1.5) * 150), g0 = set[Math.floor(r() * set.length)], q = mesh(typeof g0 === 'function' ? g0() : g0, mProp), sc = .8 + r() * .7 + Math.abs(z) * .003;
+  for (let i = 0; i < cnt; i++) { const x = x0 + r() * CX, z = (r() < .5 && x0 > 260 ? 1 : -1) * ((x0 > -200 && x0 < 260 ? 110 : 42) + Math.pow(r(), 1.5) * 150), g0 = set[Math.floor(r() * set.length)], q = GFX.cast(mesh(typeof g0 === 'function' ? g0() : g0, mProp)), sc = .8 + r() * .7 + Math.abs(z) * .003;
     q.position.set(x, hgt(x, z) - 1, z + R.t.c(x)); q.rotation.y = r() * 1.6 - .8; q.scale.setScalar(sc); c.pr.push(q); }
   chunks.set(ci, c);
 }
@@ -101,7 +101,7 @@ function terrain(x, all, bk = 70, fw = 12) { const a = Math.floor((x - bk) / CX)
   let n = 0; for (let i = a; i <= b; i++) if (!chunks.has(i)) { build(i); if (++n >= (all ? 99 : 2)) break; } }
 
 /* 가오리 */
-const ray = mesh(MODELS.ray(), LOOK.ray(), 2); ray.scale.setScalar(1.12); ray.rotation.order = 'YZX';
+const ray = GFX.cast(mesh(MODELS.ray(), LOOK.ray(), 2)); ray.scale.setScalar(1.12); ray.rotation.order = 'YZX';
 function dress(id) { const r = RAYS.find(q => q.id === id), u = ray.material.uniforms; u.uC1.value.set(r.c[0]); u.uC2.value.set(r.c[1]); u.uC3.value.set(r.c[2]); u.uPt.value = r.p || RAYS.indexOf(r); ribs.forEach(b => b.m.material.uniforms.uC.value.set(r.c[2])); }
 
 /* 꼬리빛 */
@@ -136,12 +136,12 @@ const gates = pool(2, () => { const g = new T.Group(), a = new T.Mesh(new T.Toru
   [a, b, c].forEach(m => { m.frustumCulled = false; m.renderOrder = 4; m.rotation.y = Math.PI / 2; g.add(m); }); scene.add(g); return g; });
 const beast = {}; PALS.forEach((p, i) => { const d = MODELS.BEASTS[p.id](), m = mesh(d.g, LOOK.spirit(), 6), u = m.material.uniforms; m.visible = false; u.uC1.value.set(d.c1); u.uC2.value.set(d.c2); u.uF.value = d.f; u.uK.value = d.k; u.uAmp.value = d.amp; u.uBel.value = d.bel || 0; if (d.ax) u.uAx.value.set(...d.ax); beast[i] = m; });
 const mThorn = LOOK.prop(); mThorn.uniforms.uGlow = { value: new T.Color('#ff3a4e') }; mThorn.uniforms.uProp = { value: new T.Color('#1a0710') };
-const thornG = MODELS.thorn(), thornM = pool(8, () => { const m = mesh(thornG, mThorn); m.rotation.order = 'YXZ'; return m; });
+const thornG = FORGE.X.thorns(), mSpk = LOOK.real(), thornM = pool(8, () => { const m = GFX.cast(mesh(thornG, mSpk)); m.rotation.order = 'YXZ'; return m; });
 const doorM = pool(2, () => { const m = mesh(beast[4].geometry, beast[4].material, 6); m.scale.setScalar(1.05); return m; });
 /* 갈수록 늘어나는 장애물과 특별한 구간 */
-const mineG = MODELS.mine(), mineM = pool(10, () => mesh(mineG, mThorn)), stage = STAGE.make({ scene, ray, puff });
-const fireM = (() => { const m = STAGE.fx(STAGE.FIRE.replace('K', '3.'), { transparent: true, depthWrite: false }); return pool(5, () => { const g = new T.PlaneGeometry(7, 7.5); g.translate(0, 3.4, 0); g.rotateY(-Math.PI / 2); const a = mesh(g, m, 4); for (const q of [-1.6, 1.6]) { const b = new T.Mesh(g, m); b.position.x = q; b.position.z = q; b.scale.setScalar(.8); b.frustumCulled = false; b.renderOrder = 4; a.add(b); } return a; }); })();
-const boltM = (() => { const m = STAGE.fx(STAGE.BOLT, { transparent: true, depthWrite: false, blending: T.AdditiveBlending }, { uK: { value: new T.Color(STAGE.RED) } }); return pool(4, () => { const g = new T.PlaneGeometry(7, 60, 1, 1); g.translate(0, 30, 0); g.rotateY(-Math.PI / 2); return mesh(g, m, 5); }); })();
+const mineG = FORGE.X.mine(), mReal = LOOK.real(), mineM = pool(10, () => GFX.cast(mesh(mineG, mReal))), stage = STAGE.make({ scene, ray, puff });
+const fireM = pool(5, () => { const g = new T.Group(), f = new T.Mesh(new T.BoxGeometry(2, 2, 2), LOOK.fireV(1)); f.material.uniforms.uF.value = .24; f.scale.set(3.4, 5, 3.4); f.position.y = 4.6; f.frustumCulled = false; f.renderOrder = 6; g.add(f); const b = new T.Mesh(FORGE.X.roots(), LOOK.real()); b.scale.setScalar(.62); b.frustumCulled = false; g.add(GFX.cast(b)); scene.add(g); return g; });
+const boltM = (() => { const L = FORGE.bolts(60, .3, 5), mt = LOOK.bolt('#ff5068'); return pool(4, () => { const m = mesh(L[0], mt, 5); m.L = L; return m; }); })();
 const TRAP = { twin: '가시가 두 겹', fire: '불기둥은 더 높이 뛰기', ball: '굴러오는 바위', bolt: '번개 밑으로 낮게', orbit: '맴도는 결정 사이로', hunt: '따라오는 결정은 마지막에 피하기' };
 const mtr = $('meter'); let fxOn = '', view = null;
 function drawFx() { const f = view && view.fx; if (f && f[0] !== fxOn) fxE.className = fxOn = f[0]; fxE.style.opacity = f ? f[1].toFixed(3) : 0; const A = mode === 'play' && R.act, q = A ? A.meter : -1; mtr.classList.toggle('on', q >= 0); if (q >= 0) { mtr.firstChild.style.transform = `scaleX(${cl(q, 0, 1)})`; mtr.classList.toggle('bad', A.id !== 'sonic' && q < .3); } }
@@ -369,7 +369,7 @@ function hud() {
 }
 let qT = 0, passed = false;
 function draw(dt, rdt) {
-  tm += dt; U.uTime.value = tm % 1000; const x = R.x, y = R.y, sp = Math.hypot(R.vx, R.vy), gy = R.t.h(x), alt = Math.max(0, y - gy), play = mode === 'play', idle = mode === 'home' || mode === 'dex' || mode === 'intro', fin = mode === 'finale';
+  tm += dt; GFX.reset(); U.uTime.value = tm % 1000; const x = R.x, y = R.y, sp = Math.hypot(R.vx, R.vy), gy = R.t.h(x), alt = Math.max(0, y - gy), play = mode === 'play', idle = mode === 'home' || mode === 'dex' || mode === 'intro', fin = mode === 'finale';
   const act = !idle && !fin && R.act; view = act ? stage.draw(act, R, dt, rdt, tm, W / H, cam) : null; stage.frags(dt); terrain(x, false, view ? view.back : 70, view && view.back > 99 ? 3 : 12);
   { const on = !view || view.land; for (const [, c] of chunks) { c.m.visible = on; for (const q of c.pr) q.visible = on; } const e = U.uEat.value; if (view && view.eat) { e.set(view.eat[0], view.eat[1], view.eat[2], 1); } else e.w = 0; }
   sunA = mix(sunA, idle ? -.23 : -.03, ease(1.5, rdt)); sunF = idle ? .4 : fin ? mix(sunF, tale > 7.6 ? 1 : .4, ease(tale > 7.6 ? 1.5 : 2.5, rdt)) : mix(sunF, R.sun / R.sunMax, ease(play ? 3 : 1, dt || .001));
@@ -405,9 +405,9 @@ function draw(dt, rdt) {
   place(rings, R.lifts.filter(l => l.k === 'ring'), (m, l) => { m.position.set(l.x, l.y, R.t.c(l.x)); m.rotation.y = Math.PI / 2 - Math.atan(R.t.c1(l.x)); m.scale.setScalar(l.on ? m.scale.x + rdt * 5 : 1 + .05 * Math.sin(tm * 4)); m.material.uniforms.uA.value = l.on ? cl(2.4 - m.scale.x, 0, 1) : 1; });
   const tk = k => R.thorns.filter(o => o.k === k && o.x > x - 30);
   place(thornM, R.thorns.filter(o => !o.k || o.k === 'twin'), (m, o) => { m.position.set(o.x, R.t.h(o.x) - .3, R.t.c(o.x)); m.rotation.set(R.t.bank(o.x), -Math.atan(R.t.c1(o.x)) + (o.s > .5 ? Math.PI : 0), 0); if (o.s > .5) m.rotation.x *= -1; m.scale.set(o.w / 5, o.hit === 1 ? .35 : 1, 1); });
-  place(fireM, tk('fire'), (m, o) => { m.position.set(o.x, R.t.h(o.x) - .2, R.t.c(o.x)); m.scale.y = o.hit === 1 ? .3 : 1; });
-  place(boltM, tk('bolt'), (m, o) => m.position.set(o.x, R.t.h(o.x) + o.over, R.t.c(o.x)));
-  { const L = []; for (const o of tk('ball')) { const q = o.x + Math.max(-1, o.x - x) * .55; L.push([q, R.t.h(q) + 1.7, 1.15, 5, o]); } for (const o of tk('orbit')) for (const q of [0, Math.PI]) { const a = R.time * 2.4 + o.s * 6 + q; L.push([o.x + Math.cos(a) * 5.2, o.y + Math.sin(a) * 5.2, 1, 1, o]); } for (const o of tk('hunt')) L.push([o.x, o.y, 1.35 + .15 * Math.sin(tm * 9), 3, o]); place(mineM, L.filter(q => q[4].hit !== 1), (m, q) => { m.position.set(q[0], q[1], R.t.c(q[0])); m.rotation.set(tm * .7, 0, tm * q[3]); m.scale.setScalar(q[2]); }); }
+  place(fireM, tk('fire'), (m, o) => { m.position.set(o.x, R.t.h(o.x) - .2, R.t.c(o.x)); m.scale.y = o.hit === 1 ? .3 : 1; GFX.light(o.x, m.position.y + 4, m.position.z, 30, [1.8, .6, .14], 1.2); });
+  place(boltM, tk('bolt'), (m, o) => { m.position.set(o.x, R.t.h(o.x) + o.over, R.t.c(o.x)); m.geometry = m.L[Math.floor(tm * 17 + o.x) % 7]; GFX.light(o.x, m.position.y + 4, m.position.z, 34, [1.7, .35, .45], .8 + Math.random() * .7); });
+  { const L = []; for (const o of tk('ball')) { const q = o.x + Math.max(-1, o.x - x) * .55; L.push([q, R.t.h(q) + 1.7, 1.15, 5, o]); } for (const o of tk('orbit')) for (const q of [0, Math.PI]) { const a = R.time * 2.4 + o.s * 6 + q; L.push([o.x + Math.cos(a) * 5.2, o.y + Math.sin(a) * 5.2, 1, 1, o]); } for (const o of tk('hunt')) L.push([o.x, o.y, 1.35 + .15 * Math.sin(tm * 9), 3, o]); place(mineM, L.filter(q => q[4].hit !== 1), (m, q) => { m.geometry = q[4].k === 'ball' ? FORGE.X.rock(4, 1.9, 1.2) : mineG; m.position.set(q[0], q[1], R.t.c(q[0])); m.rotation.set(tm * .7, 0, tm * q[3]); m.scale.setScalar(q[2]); }); }
   place(doorM, R.doors, (m, o) => { m.position.set(o.x, o.y, R.t.c(o.x)); m.rotation.y = -Math.atan(R.t.c1(o.x)); });
   place(gates, view ? [] : [R.zone, R.zone + 1].map(i => i * SIM.ZLEN).filter(q => q > 0), (g, q) => { g.position.set(q, R.t.h(q) + 9, R.t.c(q)); g.rotation.y = -Math.atan(R.t.c1(q)); g.children[1].rotation.x = tm * .6; g.children[2].rotation.x = -tm * .8; g.children[1].rotation.y = Math.PI / 2 + Math.sin(tm * .5) * .3; g.children[2].rotation.y = Math.PI / 2 + Math.cos(tm * .6) * .3; });
   const bst = S[K('best')]; bestP.visible = play && !view && bst > 300 && Math.abs(bst - x) < 420; if (bestP.visible) bestP.position.set(bst, R.t.h(bst) - 4, R.t.c(bst));
@@ -443,7 +443,7 @@ function draw(dt, rdt) {
   if (view) camRoll = 0; const k = jump ? 1 : cineB && cineT > 0 ? ease(3.2, rdt) : idle ? ease(4, rdt) : 1; 
   if (!idle && !jump && !(cineB && cineT > 0) && blendT > 0) { blendT = Math.max(0, blendT - rdt); const e = ease(5 / (blendT * 3 + .15), rdt); cp.lerp(a3, e); ct.lerp(b3, e); } else { cp.lerp(a3, k); ct.lerp(b3, k); } jump = false;
   shake = Math.max(0, shake - rdt * 2.6); const q = shake * shake * (S.cam ? 1.1 : .12); cam.position.set(cp.x + rnd(q), cp.y + rnd(q), cp.z + rnd(q)); cam.fov = mix(cam.fov, fov, ease(4, rdt)); cam.updateProjectionMatrix(); cam.up.set(0, Math.cos(camRoll), Math.sin(camRoll)); cam.lookAt(ct); sky.position.copy(cam.position);
-  drawMom(rdt); gl.render(scene, cam); drawFx();
+  drawMom(rdt); GFX.render(cam, tm, view ? view.sh : [ray.position.x + 34, ray.position.y, ray.position.z], view && view.bloom, view && view.ex); drawFx();
 }
 let blendT = 0, last = 0, frames = 0, sumMs = 0, nMs = 0, tryMs = 0, keepD = 1, tuned = false;
 function step(rdt) {
@@ -458,7 +458,7 @@ function step(rdt) {
 function loop(t) {
   requestAnimationFrame(loop); const ms = t - last; last = t; if (paused || document.hidden) return; const rdt = Math.min(.05, ms / 1000 || .016);
   // 느린 폰이면 해상도를 낮추되, 낮춰도 빨라지지 않으면(화면 자체가 30fps) 되돌린다
-  if (!tuned && ms < 200 && ++frames > 60) { sumMs += ms; if (++nMs === 90) { const av = sumMs / 90; sumMs = nMs = 0; if (tryMs) { if (av > tryMs * .88) { dpr = keepD; tuned = true; size(); tryMs = 0; } else tryMs = 0; } else if (av > 21 && dpr > .9) { tryMs = av; keepD = dpr; dpr = Math.max(.85, dpr * .75); size(); } } }
+  if (!tuned && ms < 200 && ++frames > 40) { sumMs += ms; if (++nMs === 45) { const av = sumMs / 45; sumMs = nMs = 0; if (tryMs) { if (av > tryMs * .88) { dpr = keepD; tuned = true; size(); tryMs = 0; } else tryMs = 0; } else if (av > 21 && GFX.U.uQ.value > .6) { GFX.U.uQ.value = .5; } else if (av > 21 && dpr > .8) { tryMs = av; keepD = dpr; dpr = Math.max(.8, dpr * .78); size(); } } }
   step(rdt);
 }
 size(); SND.mute(S.mute); home(); document.body.classList.add('ready'); requestAnimationFrame(loop);
