@@ -1,6 +1,6 @@
 // 물리와 규칙만 담은 파일. 화면이 없어도 돌아간다 (tools/bot.js 가 그대로 불러 쓴다).
 (function (root) {
-  const W = typeof module !== 'undefined' ? require('./worlds.js') : root.WORLDS, AC = typeof module !== 'undefined' ? require('./acts.js') : root.ACTS;
+  const W = typeof module !== 'undefined' ? require('./worlds.js') : root.WORLDS, AC = typeof module !== 'undefined' ? require('./acts.js') : root.ACTS, AR = typeof module !== 'undefined' ? require('./arena.js') : root.ARENA;
   const ZONES = [
     { id: 'amber',    name: 'AMBER',    ko: '호박색 사막',   L: [66, 92],  A: [12, 17], g: 1 },
     { id: 'rose',     name: 'ROSE',     ko: '바람이 솟는 곳', L: [60, 96],  A: [12, 19], g: 1,    lift: 'wind' },
@@ -30,15 +30,17 @@
   ZONES.forEach((z, i) => z.b = BEND[i]);
   // 길마다 구역 수와 시작 번호. 0 = SUN, 1 = MOON, 그 뒤로는 worlds.js
   const MAPS = [{ off: 0, n: 6 }, { off: 6, n: 6 }]; W.forEach(w => { MAPS.push({ off: ZONES.length, n: w.zones.length, w }); w.zones.forEach(z => ZONES.push(z)); });
+  AR.maps.forEach(w => { MAPS.push({ off: ZONES.length, n: w.zones.length, w }); w.zones.forEach(z => ZONES.push(z)); });   // 16번부터는 둘이서 달리는 맵
   const zoneDef = (i, m) => ZONES[MAPS[m].off + i % MAPS[m].n];
   // 특별한 구간이 놓이는 자리. 어느 길이든 한 판에 한 번, 둘째 구역에서만. 나머지는 모두 활강이다
   function span(x, m) { return m > 1 && !api.plain && x >= ZLEN && x < 2 * ZLEN ? { x0: ZLEN + 20, x1: ZLEN + 1260, lv: 0 } : null; }
   const near = (x, m, a, b) => { for (const q of [x - b, x, x + a]) { const s = span(q, m); if (s && x > s.x0 - a && x < s.x1 + b) return true; } return false; };   // 앞으로 a, 뒤로 b 만큼 여유를 둔 자리
 
+  const CLIFF = 26;
   class Terrain {
-    constructor(seed, map) {
-      this.map = map || 0; this.r = rng(seed);
-      this.p = [{ x: -400, y: 0 }, { x: -34, y: 0 }, { x: 0, y: 15 }];   // 꼭대기에서 출발
+    constructor(seed, map, deg) {   // deg: 비탈에서 가장 가파른 곳의 각도. 둘이서 달릴 때만 정한다
+      this.map = map || 0; this.tan = deg === undefined ? 0 : Math.max(.002, Math.tan(deg * Math.PI / 180)); this.r = rng(seed);
+      this.p = [{ x: -400, y: 0 }, { x: -34, y: 0 }, { x: 0, y: this.tan ? Math.min(15, this.tan * 21) : 15 }];   // 꼭대기에서 출발
       this.up = false; this.f1 = seed % 97; this.f2 = seed % 61;
       this.hint = 0;
     }
@@ -46,7 +48,11 @@
       while (this.p[this.p.length - 1].x < x + 10) {
         const q = this.p[this.p.length - 1], z = zoneDef(zoneAt(q.x), this.map), r = this.r;
         if (near(q.x, this.map, 70, 0)) { const e = span(q.x + 70, this.map) || span(q.x, this.map); this.p.push({ x: q.x < e.x0 - 5 ? e.x0 : Math.min(q.x + 60, Math.max(q.x + 20, e.x1)), y: 0 }); this.up = true; continue; }
-        const half = (z.L[0] + (z.L[1] - z.L[0]) * r()) / 2, amp = z.A[0] + (z.A[1] - z.A[0]) * r();
+        let half = (z.L[0] + (z.L[1] - z.L[0]) * r()) / 2; const amp = z.A[0] + (z.A[1] - z.A[0]) * r();
+        if (this.tan) {   // 언덕이 너무 높아질 만큼 가파르면 높이는 묶고 가운데만 절벽으로 세운다
+          if (!this.up) half = Math.max(half, Math.min(70, q.y * Math.PI / 2 / this.tan));
+          const y = this.up ? q.y + Math.min(this.tan * half * 2 / Math.PI, CLIFF) * (.82 + .18 * r()) : 0, n = Math.abs(y - q.y) * Math.PI / 2 / half;
+          this.p.push({ x: q.x + half, y, k: Math.max(1, (this.tan / n - .4) / .6) }); this.up = !this.up; continue; }
         const k = Math.min(1, half * 2 / 74);   // 짧은 언덕이 너무 가팔라지지 않게
         this.p.push({ x: q.x + half, y: this.up ? q.y + amp * k : Math.min(q.y - 7, -1.5 + 3 * r()) });
         this.up = !this.up;
@@ -72,8 +78,10 @@
     c1(x) { return (this.c(x + 1) - this.c(x - 1)) / 2; }
     bank(x) { const b = (this.c(x + 5) - 2 * this.c(x) + this.c(x - 5)) / 25 * 215; return .98 * Math.tanh(b / .98); }   // + 면 오른쪽으로 눕는다
     h(x) { const i = this.seg(x), a = this.p[i], b = this.p[i + 1], t = Math.max(0, (x - a.x) / (b.x - a.x));
+      if (b.k > 1) { const u = Math.max(0, Math.min(1, .5 + (t - .5) * b.k)); return a.y + (b.y - a.y) * (.4 * (1 - Math.cos(Math.PI * t)) + .6 * (1 - Math.cos(Math.PI * u))) / 2; }
       return a.y + (b.y - a.y) * (1 - Math.cos(Math.PI * t)) / 2; }
     d(x) { const i = this.seg(x), a = this.p[i], b = this.p[i + 1], w = b.x - a.x, t = Math.max(0, (x - a.x) / w);
+      if (b.k > 1) { const u = Math.max(0, Math.min(1, .5 + (t - .5) * b.k)); return (b.y - a.y) * Math.PI * (.4 * Math.sin(Math.PI * t) + .6 * b.k * Math.sin(Math.PI * u)) / 2 / w; }
       return (b.y - a.y) * Math.PI * Math.sin(Math.PI * t) / 2 / w; }
   }
 
@@ -81,8 +89,9 @@
   class Run {
     constructor(seed, cfg) {
       this.cfg = cfg = Object.assign({ wing: 0, weight: 0, sun: 0, magnet: 0, ray: 'sol', pal: '', known: [], map: 0 }, cfg);
-      this.map = cfg.map || 0; this.w = MAPS[this.map].w; const rk = this.rk = (W.find(w => w.ray.id === cfg.ray) || { ray: { k: {} } }).ray.k;
-      this.thorns = []; this.act = null; this.guard = cfg.ray === 'koi' ? 3 : rk.guard || 0; this.t = new Terrain(seed, this.map); this.r = rng(seed ^ 0x51ab);
+      this.map = cfg.map || 0; this.w = MAPS[this.map].w; const rk = this.rk = cfg.k || (W.find(w => w.ray.id === cfg.ray) || { ray: { k: {} } }).ray.k;
+      this.thorns = []; this.act = null; this.guard = cfg.ray === 'koi' ? 3 : rk.guard || 0; this.t = new Terrain(seed, this.map, cfg.deg); this.flat = cfg.deg < 20 ? 1 - cfg.deg / 20 : 0; this.wall = cfg.deg > 40 ? Math.min(1, (cfg.deg - 40) / 15) : 0; this.landT = -9; this.r = rng(seed ^ 0x51ab);
+      // flat: 평지에 가까울수록 1. 비탈 대신 깡충 뛰며 달린다. wall: 가파를수록 1. 벽을 타고 오른다
       this.x = 0; this.y = this.t.h(0); this.vx = 27; this.vy = 0; this.time = 0;
       this.ground = true; this.air = 0; this.apex = 0; this.seed = seed;
       this.sunMax = 36 + cfg.sun * 1.5 + (rk.sun || 0); this.sun = this.sunMax;
@@ -105,7 +114,7 @@
         const a = T.p[this.made], b = T.p[this.made + 1]; if (duel) this.r = rng(this.seed + this.made * 9973);
         if (a.x < 40 || this.map > 1 && (near(a.x, this.map, 60, 30) || near(b.x, this.map, 60, 30))) continue;
         const w = b.x - a.x, down = b.y < a.y, zi = zoneAt(a.x), z = zoneDef(zi, this.map);
-        if (this.map && !down && a.x > 240 && r() < (this.w ? Math.min(.88, this.w.th + zi * .05) : Math.min(.8, .42 + zi * .07)) && !this.rails.some(o => b.x > o.x0 - 14 && b.x < o.x1 + 20)) { if (!this.lastTh || b.x - this.lastTh > 175 - Math.min(75, zi * 14 + (this.w ? 6 + this.map * 2.6 : 0))) { this.lastTh = b.x; this.trap(b, zi, a); } }
+        if (this.map && !down && a.x > 240 && r() < (duel ? [0, .55, .95][this.cfg.obs] : this.w ? Math.min(.88, this.w.th + zi * .05) : Math.min(.8, .42 + zi * .07)) && !this.rails.some(o => b.x > o.x0 - 14 && b.x < o.x1 + 20)) { if (!this.lastTh || b.x - this.lastTh > (duel ? [0, 200, 90][this.cfg.obs] : 175) - Math.min(duel ? 0 : 75, zi * 14 + (this.w ? 6 + this.map * 2.6 : 0))) { this.lastTh = b.x; this.trap(b, zi, a); } }
         if (down && r() < .34) for (let i = 0; i < 6; i++) { const x = a.x + w * (.22 + i * .1); this.items.push({ x, y: T.h(x) + 1.5 }); }
         if (!down && r() < .5) {            // 날아오르는 길을 따라 놓인 빛
           const x0 = a.x + w * .55, s = T.d(x0), n = Math.hypot(1, s), v = 43 + 12 * r(), g = this.g0 * z.g;
@@ -148,8 +157,8 @@
     //  thorn 가시, twin 겹가시, fire 불기둥(더 높이 뛰기), ball 굴러오는 바위, bolt 높이 날면 맞는 번개, orbit 맴도는 결정, hunt 높이를 따라오는 눈
     trap(b, zi, a) {
       const r = this.r, m = this.map, T = this.t, base = { x: b.x + 4, w: 3.6 + Math.min(1.8, zi * .3), s: r() };
-      if (m < 2) { this.thorns.push(base); return; }
-      const ks = TRAPS.filter(t => m >= t[1]), fresh = ks.filter(t => m - t[1] < 2), u = r(), k = u < .34 && fresh.length ? fresh[Math.floor(r() * fresh.length)][0] : ks[Math.floor(r() * ks.length)][0];
+      if (m < 2) { this.thorns.push(base); return; } const top = this.cfg.obs === 1 ? 5 : m;   // 둘이서 달릴 때 '보통'이면 쉬운 것 넷만
+      const ks = TRAPS.filter(t => top >= t[1]), fresh = ks.filter(t => m - t[1] < 2), u = r(), k = u < .34 && fresh.length ? fresh[Math.floor(r() * fresh.length)][0] : ks[Math.floor(r() * ks.length)][0];
       const o = k === 'thorn' ? base : Object.assign(base, { k });
       if (k === 'fire') Object.assign(o, { w: 2.2, h: 4.2 }); else if (k === 'ball') Object.assign(o, { w: 2.4, h: 3.4 });
       else if (k === 'bolt') Object.assign(o, { x: b.x + 26, w: 2, over: 12 }); else if (k === 'orbit') Object.assign(o, { x: b.x + 24, w: 7, y: b.y + 7 }); else if (k === 'hunt') Object.assign(o, { x: b.x + 30, w: 2.6, y: b.y + 8 });
@@ -187,6 +196,7 @@
         else if (this.held) {
           const s = T.d(this.x), i = T.seg(this.x), u = (this.x - T.p[i].x) / (T.p[i + 1].x - T.p[i].x);
           if (this.held > .16 && this.ground && s > .1 && this.popAt !== i) { const q = Math.max(0, 1 - Math.abs(u - .17) / .2); this.popAt = i; this.vy += 3 + 7 * q; this.vx += 2 * q; this.y += .15; if (q > .55) { this.stat.pops++; this.emit('pop', { q }); } }
+          if (this.flat && this.ground) { const q = Math.max(0, 1 - (this.time - this.landT) / .3); this.vy += 11 * this.flat; this.vx += 6 * q * this.flat; this.y += .15; if (q > .55) this.emit('pop', { q }); }   // 내려앉자마자 다시 뛰면 빨라진다
           this.held = 0;
         }
         const g = (hold ? this.gp : this.g0) * z.g;
@@ -195,13 +205,14 @@
         const cd = (this.ground ? .0030 * (z.slick || 1) : .0012) * (this.flare ? .6 : 1);
         const f = 1 - Math.min(.2, (cd * v + (this.ground ? .012 : 0)) * dt);
         this.vx *= f; this.vy *= f;
-        if (this.vx < 15) this.vx += 34 * dt;
+        if (this.vx < 15 + 21 * this.flat) this.vx += 34 * dt;
         this.x += this.vx * dt; this.y += this.vy * dt;
         const h = T.h(this.x), gap = this.y - h;
         if (gap <= 0) {
           const s = T.d(this.x), n = Math.hypot(1, s), nx = -s / n, ny = 1 / n, vn = this.vx * nx + this.vy * ny, sp = Math.hypot(this.vx, this.vy);
-          this.y = h;
+          this.y = h; if (!this.ground && this.air > .22) this.landT = this.time;
           this.sp0 = sp; if (vn < 0) { this.vx -= vn * nx; this.vy -= vn * ny; }
+          if (this.wall) { const v = Math.hypot(this.vx, this.vy), w = Math.max(v, sp * this.wall * (this.ground ? 1 : .6), s > 0 ? Math.min(v + 260 * dt, 46 * this.wall) : 0); this.vx = w / n; this.vy = w * s / n; }   // 절벽은 벽을 타고 오른다
           if (this.air > .22) this.land(Math.abs(vn) / sp, s, n);
           this.ground = true; this.air = 0; this.apex = 0;
         } else {

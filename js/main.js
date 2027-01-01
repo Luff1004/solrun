@@ -48,8 +48,11 @@ const QUEST = [
 const KEY = 'solrun.v1';
 const S = Object.assign({ light: 0, best: 0, runs: 0, up: { wing: 0, weight: 0, sun: 0, magnet: 0 }, rays: ['sol'], ray: 'sol', known: [], pal: '', q: [0, 1, 2], mute: false, top: 0, cam: 0, intro: 0, mem: 0, end: 0, map: 0, best2: 0, runs2: 0, intro2: 0, mem2: 0, end2: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
-const KM = (k, m) => k + (m ? m + 1 : ''), K = k => KM(k, S.map), zi = i => SIM.MAPS[S.map].off + i % SIM.MAPS[S.map].n, zones = m => SIM.MAPS[m === undefined ? S.map : m].n;
+const KM = (k, m) => k + (m ? m + 1 : ''), K = k => KM(k, S.map), zi = i => SIM.MAPS[MP()].off + i % SIM.MAPS[MP()].n, zones = m => SIM.MAPS[m === undefined ? S.map : m].n;
+let duel = null;   // 둘이 달리는 중이면 그 상태
+const MP = () => duel ? 16 + S.duel.m : S.map, road = () => duel ? ARENA.maps[S.duel.m] : ROADS[S.map];   // 지금 화면에 깔린 길. 둘이서 달리는 맵은 16번부터
 ROADS.forEach((_, m) => { for (const k of ['best', 'runs', 'intro', 'mem', 'end']) if (!S[KM(k, m)]) S[KM(k, m)] = 0; }); if (!S.seen) S.seen = {}; if (!ROADS[S.map]) S.map = 0;
+S.duel = Object.assign({ m: 0, r: [0, 2], len: 1, obs: 1, deg: 36 }, S.duel); delete S.duel.steep;
 const opened = m => maker || !m || S[KM('end', m - 1)] === 1, ends = () => ROADS.filter((_, m) => S[KM('end', m)]).length;   // 길마다 따로 남는 기록과 구역 번호
 const fmt = n => Math.floor(n).toLocaleString('en-US');
 let maker = false;
@@ -60,13 +63,13 @@ try { gl = new T.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: 
 catch (e) { $('fail').hidden = false; return; }
 const scene = new T.Scene(), cam = new T.PerspectiveCamera(60, 1, .5, 1600);
 const DP = window.devicePixelRatio || 1; let dpr = Math.min(DP, 1.7), W = 1, H = 1;
-const pxs = []; GFX.init(gl, scene); let duel = null;   // 둘이 달리는 중이면 그 상태
-function size() { W = innerWidth; H = innerHeight; const dp = duel ? dpr * .86 : dpr; gl.setPixelRatio(dp); gl.setSize(W, H, false);   // 둘이 달리면 두 번 그리므로 조금 가볍게
-  const side = W > H, w = duel && side ? W / 2 : W, h = duel && !side ? H / 2 : H; if (!duel) { GFX.port = null; gl.setViewport(0, 0, W, H); } GFX.size(w * dp, h * dp); cam.aspect = w / h; pxs.forEach(m => m.uniforms.uPx.value = h * dp * 1.1); if (duel) duelFit(); }
+const pxs = []; GFX.init(gl, scene); 
+function size() { W = innerWidth; H = innerHeight; const split = duel && duel.s !== 'setup', dp = split ? dpr * .86 : dpr; gl.setPixelRatio(dp); gl.setSize(W, H, false);   // 둘이 달리면 두 번 그리므로 조금 가볍게
+  const side = W > H, w = split && side ? W / 2 : W, h = split && !side ? H / 2 : H; if (!split) { GFX.port = null; gl.setViewport(0, 0, W, H); } GFX.size(w * dp, h * dp); cam.aspect = w / h; pxs.forEach(m => m.uniforms.uPx.value = h * dp * 1.1); if (duel) duelFit(); }
 addEventListener('resize', size);
 const mesh = (g, m, o) => { const q = new T.Mesh(g, m); q.frustumCulled = false; if (o !== undefined) q.renderOrder = o; scene.add(q); return q; };
 const sky = mesh(new T.SphereGeometry(1000, 40, 24), LOOK.sky(), -10);
-const mLand = LOOK.land(), mProp = LOOK.prop(), PROPS = MODELS.props().concat(MODELS.props2(), MODELS.props3());
+const mLand = LOOK.land(), mProp = LOOK.prop(), PROPS = MODELS.props().concat(MODELS.props2(), MODELS.props3(), MODELS.props3(true));
 
 /* 땅: 64m 조각을 앞에서 만들고 뒤에서 되쓴다 */
 const CX = 64, NX = 40, ZS = []; for (let i = 0; i <= 58; i++) { const t = i / 58 * 2 - 1, a = Math.abs(t); ZS.push(Math.sign(t) * (Math.pow(a, 2.3) * 300 + a * 24)); }
@@ -227,15 +230,15 @@ let seed = 1;
 function fresh_run() {
   stage.hide(); view = null;
   seed = (Math.random() * 1e9) | 0; R = new SIM.Run(seed, duel ? duelCfg() : Object.assign({}, S.up, { ray: S.ray, pal: S.pal, known: S.known.slice(), map: S.map }));
-  for (const [k, c] of [...chunks]) drop(k, c); terrain(0, 1); ribs.forEach(r => r.q.length = 0); pt.length = 0; night = 0; sunF = 1; jump = true; pit = 0; zoom = 1; railK = camRoll = rayRoll = spin = stop = kick = 0; U.uFl.value = 0; heat = 0; SND.setZone(zi(0), S.map); U.uMoon.value = S.map; dressRoad(); Object.values(beast).forEach(m => m.visible = false); camY = R.y;
+  for (const [k, c] of [...chunks]) drop(k, c); terrain(0, 1); ribs.forEach(r => r.q.length = 0); pt.length = 0; night = 0; sunF = 1; jump = true; pit = 0; zoom = 1; railK = camRoll = rayRoll = spin = stop = kick = 0; U.uFl.value = 0; heat = 0; SND.setZone(zi(0), MP()); U.uMoon.value = MP(); dressRoad(); Object.values(beast).forEach(m => m.visible = false); camY = R.y;
 }
 // 이 길에서 쓸 물체를 달리기 전에 조금씩 준비한다
 const warmed = new Set(); let warmQ = null, warmN = 0;
-function prep() { if (!warmQ) return; if (warmN < 3) { warmN++; return; } const id = ROADS[S.map].act;
+function prep() { if (!warmQ) return; if (warmN < 3) { warmN++; return; } const id = road().act;
   if (!warmQ.length) { if (id && acts0 !== id) { for (const g of stage.make(id).pre) if (!warmed.has(g.uuid)) { warmed.add(g.uuid); warmQ.push(new T.Mesh(g, mReal)); } acts0 = id; } scene.traverse(o => { if (!o.geometry || !o.material) return; const k = o.geometry.uuid + o.material.uuid + (o.isInstancedMesh ? 1 : 0); if (warmed.has(k)) return; warmed.add(k); warmQ.push(o); }); if (!warmQ.length) warmQ = null; return; }
   const t = performance.now(); while (warmQ.length && performance.now() - t < 5) GFX.warm(warmQ.pop(), cam); if (!warmQ.length) warmQ = null; }
 let acts0 = '';
-function dressRoad() { warmQ = []; warmN = 0; const w = ROADS[S.map]; U.uBr.value = w.br || .09; document.body.classList.toggle('moon', S.map === 1); document.body.dataset.over = w.over || ''; const p = PAL[zi(0)]; $('sunb').style.background = S.map > 1 ? `linear-gradient(90deg,${p.prop.getStyle()},${p.glow.getStyle()} 55%,#fff)` : ''; }
+function dressRoad() { warmQ = []; warmN = 0; const w = road(); U.uBr.value = w.br || .09; document.body.classList.toggle('moon', MP() === 1); document.body.dataset.over = w.over || ''; const p = PAL[zi(0)]; $('sunb').style.background = S.map > 1 ? `linear-gradient(90deg,${p.prop.getStyle()},${p.glow.getStyle()} 55%,#fff)` : ''; }
 function ui(m) { mode = m; document.body.dataset.mode = m; }
 function home() { fresh_run(); ui('home'); rayI = Math.max(0, RAYS.findIndex(r => r.id === S.ray)); SND.setLive(false); drawHome(); jumpPaint(0); }
 function jumpPaint(z) { paint(zi(z), 1, 0, 10); }
@@ -344,13 +347,13 @@ document.querySelectorAll('.x').forEach(b => b.onclick = () => { SND.ui(); if (m
 document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => turn(+b.dataset.t));
 $('go').onclick = () => start(); $('again').onclick = () => start(); $('oHome').onclick = () => { SND.ui(); home(); };
 $('snd').onclick = () => { S.mute = !S.mute; save(); SND.init(); SND.mute(S.mute); $('snd').classList.toggle('off', S.mute); };
-const pause = v => { if (mode !== 'play') return; paused = v; hold = false; if (duel) duel.p.forEach(q => q.hold = false); document.body.classList.toggle('paused', v); SND.hush(v); };
+const pause = v => { if (mode !== 'play') return; if (duel && v && duel.s !== 'run' && duel.s !== 'count') { duelBack(); return; } $('quit').textContent = duel ? '그만두고 다시 고르기' : '그만두고 처음으로'; paused = v; hold = false; if (duel) duel.p.forEach(q => q.hold = false); document.body.classList.toggle('paused', v); SND.hush(v); };
 const camB = () => $('camb').textContent = S.cam ? '화면: 같이 돌기' : '화면: 안 어지럽게';
 $('camb').onclick = () => { S.cam = S.cam ? 0 : 1; save(); camB(); SND.ui(); }; camB();
 $('re').onclick = () => { closeSheet(); if (mode !== 'home') home(); S[K('intro')] = 0; intro(); };
 $('mapb').onclick = () => sheet('map');
 $('ml').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; const m = +b.dataset.m; if (!opened(m)) { SND.no(); b.classList.remove('sh'); void b.offsetWidth; b.classList.add('sh'); toast(opened(m - 1) || ROADS[m].group < 3 ? ROADS[m].name : '???', ROADS[m - 1].name + ' 끝 ' + fmt(zones(m - 1) * SIM.ZLEN) + 'm에 닿으면 열린다'); return; } closeSheet(); SND.ui(); if (m === S.map) return; S.map = m; save(); flash(); home(); };
-$('pz').onclick = () => pause(true); $('res').onclick = () => pause(false); $('quit').onclick = () => { pause(false); if (duel) { duelEnd(); return; } document.body.classList.remove('cine'); S.light += R.light; if (R.x > S[K('best')]) S[K('best')] = Math.floor(R.x); save(); home(); };
+$('pz').onclick = () => pause(true); $('res').onclick = () => pause(false); $('quit').onclick = () => { pause(false); if (duel) { duelSetup(); return; } document.body.classList.remove('cine'); S.light += R.light; if (R.x > S[K('best')]) S[K('best')] = Math.floor(R.x); save(); home(); };
 let taps = 0, tapT; $('logo').onclick = () => { clearTimeout(tapT); tapT = setTimeout(() => taps = 0, 900); if (++taps >= 7) { taps = 0; maker = !maker; toast('제작자 모드', maker ? '켜짐: 전부 공짜, 짐승 모두 보기' : '꺼짐'); drawHome(); } };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (mode === 'play') pause(true); else SND.hush(true); } else if (!paused) SND.hush(false); });
 
@@ -382,8 +385,8 @@ function draw(dt, rdt) {
   const act = !idle && !fin && R.act; view = act ? stage.draw(act, R, dt, rdt, tm, W / H, cam) : null; stage.frags(dt); if (!duel) terrain(x, false, view ? view.back : 70, view && view.back > 99 ? 3 : 12);
   { const on = !view || view.land; for (const [k, c] of chunks) { const s = on && (!duel || k * CX > x - 130 && k * CX < x + 700); c.m.visible = s; for (const q of c.pr) q.visible = s && (!duel || q.position.x > x - 30); } const e = U.uEat.value; if (view && view.eat) { e.set(view.eat[0], view.eat[1], view.eat[2], 1); } else e.w = 0; }
   if (!two) { sunA = mix(sunA, idle ? -.23 : -.03, ease(1.5, rdt)); sunF = idle ? .4 : fin ? mix(sunF, tale > 7.6 ? 1 : .4, ease(tale > 7.6 ? 1.5 : 2.5, rdt)) : mix(sunF, R.sun / R.sunMax, ease(play ? 3 : 1, dt || .001));
-  U.uMoon.value = mode === 'dex' ? 0 : S.map; paint(mode === 'dex' ? dexI : zi(duel ? Math.max(duel.p[0].R.zone, duel.p[1].R.zone) : R.zone), ease(idle ? 5 : 2.2, rdt), mode === 'end' || mode === 'over' ? 1 : 0, rdt); }
-  if (view) { const q = view.sun; if (q) { U.uSun.value.set(Math.cos(q.el) * Math.cos(q.az), Math.sin(q.el), Math.cos(q.el) * Math.sin(q.az)); U.uBr.value = q.br; U.uMoon.value = q.moon; } if (view.fogf) U.uFog.value = cur.fog * view.fogf; } else U.uBr.value = ROADS[S.map].br || .09;
+  U.uMoon.value = mode === 'dex' ? 0 : MP(); paint(mode === 'dex' ? dexI : zi(duel ? Math.max(duel.p[0].R.zone, duel.p[1].R.zone) : R.zone), ease(idle ? 5 : 2.2, rdt), mode === 'end' || mode === 'over' ? 1 : 0, rdt); }
+  if (view) { const q = view.sun; if (q) { U.uSun.value.set(Math.cos(q.el) * Math.cos(q.az), Math.sin(q.el), Math.cos(q.el) * Math.sin(q.az)); U.uBr.value = q.br; U.uMoon.value = q.moon; } if (view.fogf) U.uFog.value = cur.fog * view.fogf; } else U.uBr.value = road().br || .09;
   if (!two) { heat = mix(heat, play ? R.act ? .55 + Math.min(R.act.streak, 12) * .035 : cl((sp - 24) / 50, 0, 1) * .6 + Math.min(R.combo, 5) * .08 : 0, ease(2, rdt)); SND.frame(R.act ? R.act.v : sp, R.ground && play, heat, hold); }
 
   /* 가오리 자세 */
@@ -425,7 +428,7 @@ function draw(dt, rdt) {
   if (mode === 'dex') { const m = beast[dexI], known = S.known.includes(PALS[dexI].z) || maker; m.visible = true; m.material.uniforms.uSil.value = known ? 0 : 1; const s = [1.02, .88, 1, .95, 1.12, .86][dexI] * (1 - show * .12); m.position.set(x + 46, y + 9 + Math.sin(tm * .8) * .8 + (dexI === 2 ? 4 : 0), -16); m.rotation.set(0, [-.62, -.6, 0, -.9, .12, .1][dexI] + Math.sin(tm * .4) * .16, [.2, .1, 0, 0, 0, 0][dexI]); m.scale.setScalar(s); }
   else if (!idle && !view) R.beasts.slice(0, 2).forEach((b, i) => { const m = beast[b.zone]; m.visible = true; m.material.uniforms.uSil.value = 0; const t = b.met ? R.time - b.met : 0; m.position.set(b.x + t * 26, b.y + Math.sin(tm * .9 + b.x) * .8 + t * t * 9, R.t.c(b.x) - t * 14); m.rotation.set(0, t * .1, b.met ? Math.min(.5, t * .5) : 0); m.scale.setScalar(.82); if (!b.met) { pillars[i].visible = true; pillars[i].position.set(b.x, R.t.h(b.x) - 2, R.t.c(b.x)); } });
 
-  if (duel) { const o = pillars[0]; o.visible = x < DLEN - 30; o.position.set(DLEN, R.t.h(DLEN) - 2, R.t.c(DLEN)); }
+  if (duel) { const o = pillars[0]; const L = duel.len; o.visible = x < L - 30; o.position.set(L, R.t.h(L) - 2, R.t.c(L)); }
   if (play && !duel && R.time < 14 && S.pal === 'cetus' && !beast[0].visible && (R.carry > 0 || ridT > 0)) { ridT = R.carry > 0 ? 1.6 : ridT - dt; const m = beast[0], o = 1.6 - ridT; m.visible = true; m.material.uniforms.uSil.value = 0; m.position.set(x + 3 + o * 24, y - 4.4 + o * o * 10, cx + 3 * c1 - o * 12); m.rotation.set(rayRoll, yaw, pit * .6 + o * .3); m.scale.setScalar(.95); }
 
   /* 그림자와 떨어질 자리 */
@@ -448,7 +451,7 @@ function draw(dt, rdt) {
     // 레일 카메라. 타고 내릴 때 0.5초에 걸쳐 섞는다
     if (S.cam && rk > 0) { const o = lastRail, qx = x - 19, off = y - R.railY(o, x); vA.set(qx, R.railY(o, qx) + off * .9 + Math.cos(A) * 8.5, R.t.c(qx) + Math.sin(A) * 8.5); vB.set(x + 24, R.railY(o, x + 24) + off * .9 - Math.cos(A) * 3, R.t.c(x + 24) - Math.sin(A) * 3); a3.lerp(vA, rk); b3.lerp(vB, rk); }
     fov = 60 + cl((sp - 30) / 50, 0, 1) * (S.cam ? 12 : 4) + (S.cam ? U.uFl.value * 3 + kick * 5 + rk * 8 : 0); }
-  if (duel) { const l = duel.i ? 3.1 : -3.1; a3.z += l; b3.z += l; if (!rl) a3.y = Math.max(a3.y + 2.5, hgt(a3.x, a3.z - R.t.c(a3.x)) + 7.5); }   // 저마다 제 가오리가 가운데 오고, 화면이 납작하니 조금 더 위에서 본다
+  if (duel) { const p2 = duel.p[duel.i], l = duel.i ? 3.1 : -3.1; a3.z += l; b3.z += l; if (!rl) { const top = Math.max(camY, y) + 15 * zoom; let q = 1, qx = a3.x; const hid = () => { const g = hgt(qx, l); if (g + 5 > top) return true; const cy = Math.max(a3.y + 2.5, g + 7.5); for (let k = .25; k < .95; k += .15) if (hgt(mix(qx, x, k), l) + .4 > mix(cy, y + 1.2, k)) return true; return false; }; while (q > .15 && hid()) { q -= .1; qx = x - 20.5 * zoom * q; } p2.near = mix(p2.near || 1, q, ease(q < (p2.near || 1) ? 14 : 3, rdt)); a3.x = x - 20.5 * zoom * p2.near; a3.y = Math.max(a3.y + 2.5, hgt(a3.x, a3.z - R.t.c(a3.x)) + 7.5); b3.y -= (1 - p2.near) * 26; } }   // 저마다 제 가오리가 가운데 오고, 화면이 납작하니 조금 더 위에서 본다
   if (view) { a3.copy(view.p); b3.copy(view.t); fov = view.fov; jump = true; camRoll = 0; if (view.cut) cam.fov = fov; }
   // 기울기: 땅에서는 길을 따라 눕고, 레일에서는 끝까지 함께 돈다
   const cinema = cineB && cineT > 0, look = R.t.bank(x + 8); if (rl) camRoll = mix(camRoll, S.cam ? ra.A : 0, ease(9, dt)); else { camRoll -= Math.round(camRoll / 6.28319) * 6.28319; camRoll = mix(camRoll, idle || cinema ? 0 : look * (S.cam ? .72 : .07) * (hop ? .75 : 1), ease(hop ? 3 : 5, rdt)); }
@@ -460,7 +463,7 @@ function draw(dt, rdt) {
 }
 let blendT = 0, last = 0, frames = 0, sumMs = 0, nMs = 0, tryMs = 0, keepD = 1, tuned = false, flat = false, tune0 = [Math.min(DP, 2), false];
 // SUN 길은 예전 화면 그대로, 나머지 길은 새 화면. 화질 조절도 따로 기억한다
-function style() { const f = S.map === 0; if (f === flat) return; flat = f; if (tryMs) { dpr = keepD; tryMs = 0; } const t = [dpr, tuned]; [dpr, tuned] = tune0; tune0 = t; frames = sumMs = nMs = 0; GFX.flat = f; LOOK.classic(f); size(); }
+function style() { const f = MP() === 0; if (f === flat) return; flat = f; if (tryMs) { dpr = keepD; tryMs = 0; } const t = [dpr, tuned]; [dpr, tuned] = tune0; tune0 = t; frames = sumMs = nMs = 0; GFX.flat = f; LOOK.classic(f); size(); }
 function glide(rdt) { const s = R.t.d(R.x), c = 1 / Math.hypot(1, s); R.x += overV * c * rdt; const g = R.t.h(R.x); if (R.y > g + .05) { R.vy -= 30 * rdt; R.y = Math.max(g, R.y + R.vy * rdt); R.vx = overV; } else { R.y = g; R.ground = true; R.vx = overV * c; R.vy = overV * s * c; } }
 function step(rdt) {
   if (duel) { duelStep(rdt); return; }
@@ -480,32 +483,52 @@ function loop(t) {
 }
 /* ---------- 둘이서: 같은 길을 나란히 달려 먼저 결승선에 닿기 ---------- */
 // 한 세계에 가오리 둘. 한 사람의 화면 상태를 통째로 바꿔 끼우며 draw()를 두 번 부른다
-const DLEN = 2600, DT = .75, dE = $('duel'), dH = [...dE.querySelectorAll('.half')], dI = [...$('dtr').children], coarse = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0;
-const duelCfg = () => ({ wing: 2, weight: 2, duel: 1, map: S.map });   // 둘은 늘 같은 조건
+const DT = .75, dE = $('duel'), dH = [...dE.querySelectorAll('.half')], dI = [...$('dtr').children], coarse = matchMedia('(pointer:coarse)').matches || navigator.maxTouchPoints > 0;
+const duelCfg = i => ({ wing: 2, weight: 2, duel: 1, map: MP(), obs: S.duel.obs, deg: duel && duel.s === 'setup' ? Math.min(20, S.duel.deg) : S.duel.deg, k: ARENA.rays[S.duel.r[i || 0]].k });
 const grab = p => Object.assign(p, { R, hold, ray, ribs, cp, ct, hit, fold, flap, pit, zoom, camY, camRoll, rayRoll, spin, spinD, kick, yaw, railK, lastRail, jump, blendT, shake, fov: cam.fov, fl: U.uFl.value });
 function put(p) { ({ R, hold, ray, ribs, cp, ct, hit, fold, flap, pit, zoom, camY, camRoll, rayRoll, spin, spinD, kick, yaw, railK, lastRail, jump, blendT, shake } = p); cam.fov = p.fov; U.uFl.value = p.fl; }
 const mark = mesh(new T.ConeGeometry(.62, .95, 4), new T.MeshBasicMaterial(), 3); mark.visible = false; mark.rotation.x = Math.PI;   // 내 가오리 위의 작은 표시
 let dB = null;   // 둘째 가오리는 처음 쓸 때 한 번만 만든다
-const far2 = (a, b) => { let d = 0; for (const i of [0, 1]) { const p = new T.Color(a.c[i]), q = new T.Color(b.c[i]); d += Math.hypot(p.r - q.r, p.g - q.g, p.b - q.b) * (i ? 1.6 : 1); } return d; };
 function duelStart() {
   SND.init(); SND.ui(); closeSheet(); say(''); clearTimeout(sayT); slow = slowTo = 1; cineT = 0; cineB = null; fresh = [];
-  const a = S.rays.includes(RAYS[rayI].id) ? RAYS[rayI] : RAYS.find(r => r.id === S.ray), b = ['sol', 'lode', 'nova', 'koi', 'luna'].map(i => RAYS.find(r => r.id === i)).sort((p, q) => far2(a, q) - far2(a, p))[0];
   if (!dB) { dB = { ray: newRay(ray.geometry), ribs: newRibs(), cp: new T.Vector3(), ct: new T.Vector3() }; warmQ = null; }
-  duel = { p: [{}, {}], i: 0, s: '', t: 0, n: -1, win: [0, 0], ids: new Map(), flip: false }; mom.visible = false; momR.q.length = 0; momR.draw();
-  const home = { ray, ribs, cp, ct }; dress(a.id); grab(duel.p[0]); ({ ray, ribs, cp, ct } = dB); dress(b.id); grab(duel.p[1]); ({ ray, ribs, cp, ct } = home); duel.home = home;
-  duel.c = [a.c[2], b.c[2]]; [a, b].forEach((r, i) => { dI[i].style.background = r.c[1]; dI[i].style.borderColor = r.c[2]; dH[i].style.setProperty('--c', r.c[2]); });
-  duel.q = GFX.U.uQ.value; GFX.U.uQ.value = .5; ui('play'); size(); duelNew(); duelSet('ready'); flash();
+  duel = { p: [{}, {}], i: 0, s: 'setup', len: 2600, t: 0, n: -1, win: [0, 0], ids: new Map(), flip: false }; mom.visible = false; momR.q.length = 0; momR.draw();
+  const home = { ray, ribs, cp, ct }; duel.geo = ray.geometry; grab(duel.p[0]); ({ ray, ribs, cp, ct } = dB); grab(duel.p[1]); ({ ray, ribs, cp, ct } = home); duel.home = home;
+  duel.q = GFX.U.uQ.value; GFX.U.uQ.value = .5; ui('play'); duelSetup();
 }
+// 고르는 화면. 맵, 가오리 둘, 길이, 장애물, 경사
+function duelSetup() { duel.s = 'setup'; document.body.dataset.duel = 'setup'; duelDress(); duelNew(); size(); flash(); duelDraw(); }
+function duelBack() { SND.ui(); if (duel.s === 'setup') duelEnd(); else duelSetup(); }
+function duelGo() { SND.init(); SND.ui(); cam.clearViewOffset(); duelSet('ready'); size(); duelNew(); flash(); }
+const dG = {};
+function duelDress() {
+  duel.len = [1300, 2600, 3900][S.duel.len]; duel.c = S.duel.r.map(i => ARENA.rays[i].c[2]);
+  S.duel.r.forEach((q, i) => { const r = ARENA.rays[q], m = duel.p[i].ray, u = m.material.uniforms; m.geometry = dG[r.id] || (dG[r.id] = MODELS.ray(r.id)); u.uC1.value.set(r.c[0]); u.uC2.value.set(r.c[1]); u.uC3.value.set(r.c[2]); u.uPt.value = r.p; u.uHit.value = 0; duel.p[i].ribs.forEach(b => b.m.material.uniforms.uC.value.set(r.c[2]));
+    dI[i].style.background = r.c[1]; dI[i].style.borderColor = r.c[2]; dH[i].style.setProperty('--c', r.c[2]); });
+}
+const SETS = [['len', '길이', ['짧게', '보통', '길게']], ['obs', '장애물', ['없음', '보통', '많이']]], dSet = $('dset');
+dSet.querySelector('#dmaps').innerHTML = ARENA.maps.map((m, i) => `<button data-k="m" data-v="${i}"><i style="background:${m.css}"></i><b>${m.name}</b></button>`).join('');
+dSet.querySelector('#drays').innerHTML = [0, 1].map(p => `<div><p><b>${p + 1}P</b><span></span></p><div>` + ARENA.rays.map((r, i) => `<button data-k="r${p}" data-v="${i}" aria-label="${p + 1}P ${r.n}"><svg viewBox="-3.7 -2.6 7.4 6.2"><path d="M0 1v2.5" stroke="${r.c[1]}" stroke-width=".22"/><polygon points="${MODELS.outline(r.id)}" fill="${r.c[0]}" stroke="${r.c[1]}" stroke-width=".5" stroke-linejoin="round"/><circle cy="-.1" r=".5" fill="${r.c[2]}"/></svg></button>`).join('') + '</div></div>').join('');
+dSet.querySelector('#dopts').innerHTML = SETS.map(([k, n, v]) => `<div><b>${n}</b>` + v.map((t, i) => `<button data-k="${k}" data-v="${i}">${t}</button>`).join('') + '</div>').join('') + '<div class="sl"><b>경사</b><button data-d="-1" aria-label="경사 낮추기">-</button><input id="deg" type="range" min="0" max="78" step="1" aria-label="경사 각도"><button data-d="1" aria-label="경사 높이기">+</button><output id="dgn"></output></div>';
+const setDeg = v => { S.duel.deg = cl(Math.round(v) || 0, 0, 78); save(); duelDraw(); }; $('deg').oninput = e => setDeg(+e.target.value);
+function duelDraw() {
+  const d = S.duel; $('deg').value = d.deg; $('deg').style.setProperty('--f', d.deg / 78 * 100 + '%'); $('dgn').textContent = d.deg; dSet.querySelectorAll('[data-k]').forEach(b => { const k = b.dataset.k, on = (k[0] === 'r' ? d.r[+k[1]] : d[k]) === +b.dataset.v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $('dmd').textContent = d.deg < 12 ? '평지에서는 눌렀다 떼면 뛴다' : d.deg > 55 ? '절벽을 타고 오른다' : ARENA.maps[d.m].d; dSet.querySelectorAll('#drays p').forEach((p, i) => { const r = ARENA.rays[d.r[i]]; p.lastChild.textContent = r.n + '  ' + r.d; p.parentNode.style.setProperty('--c', r.c[2]); });
+}
+dSet.onclick = e => { const s = e.target.closest('[data-d]'); if (s) { SND.init(); SND.ui(); setDeg(S.duel.deg + +s.dataset.d); return; } const b = e.target.closest('[data-k]'); if (!b || !duel) return; const k = b.dataset.k, v = +b.dataset.v, d = S.duel; SND.init(); SND.ui();
+  if (k[0] === 'r') { const p = +k[1]; if (d.r[1 - p] === v) d.r[1 - p] = d.r[p]; d.r[p] = v; } else { if (d[k] === v) return; d[k] = v; }   // 상대가 쓰는 가오리를 고르면 서로 바꾼다
+  save(); duelDress(); if (k === 'm' || k === 'obs') duelNew(); if (k === 'm') flash(); duelDraw(); };
+$('dgo').onclick = duelGo; $('dx').onclick = () => duelBack();
 function duelNew() {
   SIM.plain = true; put(duel.p[0]); fresh_run(); cam.fov = 60; grab(duel.p[0]); const sd = seed;
-  put(duel.p[1]); R = new SIM.Run(sd, duelCfg()); ribs.forEach(r => r.q.length = 0); jump = true; zoom = 1; pit = railK = camRoll = rayRoll = spin = kick = shake = hit = 0; camY = R.y; cam.fov = 60; U.uFl.value = 0; grab(duel.p[1]);
+  put(duel.p[1]); R = new SIM.Run(sd, duelCfg(1)); ribs.forEach(r => r.q.length = 0); jump = true; zoom = 1; pit = railK = camRoll = rayRoll = spin = kick = shake = hit = 0; camY = R.y; cam.fov = 60; U.uFl.value = 0; grab(duel.p[1]);
   duel.p.forEach(p => { p.hold = false; p.ok = false; }); duel.ids.clear(); jumpPaint(0); acc = 0; SND.setLive(false);
 }
 function duelEnd() {
-  const h = duel.home; GFX.U.uQ.value = duel.q; put(duel.p[0]); duel = null; ({ ray, ribs, cp, ct } = h); dB.ray.visible = false; dB.ribs.forEach(r => { r.q.length = 0; r.draw(); }); SIM.plain = false; delete document.body.dataset.duel; cam.fov = 60; size(); flash(); home();
+  const h = duel.home; GFX.U.uQ.value = duel.q; put(duel.p[0]); cam.clearViewOffset(); ray.geometry = duel.geo; duel = null; ({ ray, ribs, cp, ct } = h); dB.ray.visible = false; dB.ribs.forEach(r => { r.q.length = 0; r.draw(); }); SIM.plain = false; delete document.body.dataset.duel; cam.fov = 60; size(); flash(); home();
 }
 // 세로면 위아래(마주 앉기, 위쪽은 뒤집는다), 가로면 양옆
-function duelFit() { const side = W > H; duel.flip = !side && coarse; document.body.classList.toggle('dl', side); document.body.classList.toggle('df', duel.flip); duel.port = side ? [[0, 0, W / 2, H], [W / 2, 0, W / 2, H]] : [[0, 0, W, H / 2], [0, H / 2, W, H / 2]]; }
+function duelFit() { const side = W > H, full = duel.s === 'setup'; duel.flip = !full && !side && coarse; document.body.classList.toggle('dl', side); document.body.classList.toggle('df', duel.flip); duel.port = full ? [0, [0, 0, W, H]] : side ? [[0, 0, W / 2, H], [W / 2, 0, W / 2, H]] : [[0, 0, W, H / 2], [0, H / 2, W, H / 2]]; }
 const duelSide = (x, y) => W > H ? +(x > W / 2) : +(y < H / 2);
 function duelText(i, b, s, c) { const [e, t, u] = dH[i].children; t.textContent = b; u.textContent = s || ''; dH[i].className = 'half ' + (c || ''); e.textContent = ''; }
 function duelPop(t, c) { const e = dH[duel.i].firstElementChild; e.textContent = t; e.className = ''; void e.offsetWidth; e.className = 'go ' + (c || ''); }
@@ -528,28 +551,30 @@ function duelStep(rdt) {
   if (duel.s === 'count') { duel.t -= rdt; const n = Math.ceil(duel.t / DT); if (duel.t <= 0) duelSet('run'); else if (n !== duel.n) { duel.n = n; SND.ui(); for (const i of [0, 1]) duelText(i, n, '', 'num'); } }
   else if (duel.s === 'run') { acc += rdt;
     while (acc >= h && duel.s === 'run') { acc -= h;
-      P.forEach((p, i) => { const r = p.R, gap = P[1 - i].R.x - r.x; r.step(h, p.hold); r.sun = r.sunMax; if (gap > 8 && !r.rail) r.vx += Math.min(9, (gap - 8) * .12) * h;   // 뒤처지면 앞사람의 바람을 탄다
+      P.forEach((p, i) => { const r = p.R, gap = P[1 - i].R.x - r.x, sl = r.rk.slip || 1; r.step(h, p.hold); r.sun = r.sunMax; if (gap > 8 && !r.rail) r.vx += Math.min(9, (gap - 8) * .12) * sl * h;   // 뒤처지면 앞사람의 바람을 탄다
         if (r.ev.length) duelEvents(p, i); });
-      if (P.some(p => p.R.x >= DLEN)) duelSet('end'); } }
+      if (P.some(p => p.R.x >= duel.len)) duelSet('end'); } }
   else if (duel.s === 'end') { const was = duel.t; duel.t += rdt; if (was < 1.3 && duel.t >= 1.3) for (const i of [0, 1]) dH[i].children[2].textContent += coarse ? '\n눌러서 한 번 더' : '\n' + ['A', 'L'][i] + ' 키로 한 번 더';
-    for (const p of P) { put(p); R.rail = null; overV = p.v *= 1 - ease(1.5, rdt); glide(rdt); R.zone = Math.min(R.zone, 2); grab(p); } }
+    for (const p of P) { put(p); R.rail = null; overV = p.v *= 1 - ease(1.5, rdt); glide(rdt); R.zone = Math.min(R.zone, duel.len / SIM.ZLEN); grab(p); } }
   const a = Math.min(P[0].R.x, P[1].R.x), g = Math.abs(P[0].R.x - P[1].R.x); put(P[0]); terrain(a, false, 70, 12 + Math.ceil(g / CX));
   for (const i of [0, 1]) { duel.i = i; put(P[i]); draw(rdt, rdt); grab(P[i]); }
-  P.forEach((p, i) => dI[i].style.setProperty('--p', cl(p.R.x / DLEN, 0, 1)));
+  P.forEach((p, i) => dI[i].style.setProperty('--p', cl(p.R.x / duel.len, 0, 1)));
 }
 function duelEvents(p, i) {
-  duel.i = i; put(p); R.ev = R.ev.filter(e => { if (e.k === 'flare') { SND.flare(); duelPop('FLARE', 'fl'); return false; } if (e.k === 'zone') { if (e.i > duel.p[1 - i].R.zone || duel.p[1 - i].R.x < R.x) { SND.setZone(zi(e.i), S.map); SND.zone(); } return false; } return e.k !== 'over' && e.k !== 'beast'; }); events(); grab(p);
+  duel.i = i; put(p); R.ev = R.ev.filter(e => { if (e.k === 'flare') { SND.flare(); duelPop('FLARE', 'fl'); return false; } if (e.k === 'zone') { if (e.i > duel.p[1 - i].R.zone || duel.p[1 - i].R.x < R.x) { SND.setZone(zi(e.i), MP()); SND.zone(); } return false; } return e.k !== 'over' && e.k !== 'beast'; }); events(); grab(p);
 }
 // 한 사람의 화면을 내보낸다. 상대 가오리는 지난 장면의 자리에서 지금 자리로 옮겨 그린다
 function duelShow() {
   const i = duel.i, o = duel.p[1 - i], q = o.R, r = o.ray, dx = q.x - R.x, on = dx > -9; mom.visible = false; ray.updateMatrixWorld();
   if (o.at) { r.position.x += q.x - o.at[0]; r.position.y += q.y - o.at[1]; r.position.z += R.t.c(q.x) - R.t.c(o.at[0]); } duel.p[i].at = [R.x, R.y]; o.at = [q.x, q.y];
+  if (duel.s === 'setup') { if (!i) return; r.visible = ray.visible = true; const side = W > H, w = Math.sin(tm * .3) * .6;   // 고르는 화면 뒤로 맵과 두 가오리를 함께 보인다
+    a3.set(side ? -24 : -17.5, R.y + (side ? 9 : 5.6), w); a3.y = Math.max(a3.y, hgt(a3.x, a3.z) + 5); cam.position.copy(a3); cam.up.set(0, 1, 0); cam.fov = side ? 50 : 82; cam.lookAt(b3.set(20, a3.y + (side ? -4 : 0), 0)); side ? cam.setViewOffset(W, H, W * .2, 0, W, H) : cam.setViewOffset(W, H, 0, H * .4, W, H); cam.updateProjectionMatrix(); sky.position.copy(a3); GFX.port = duel.port[1]; GFX.render(cam, tm, [20, R.y, 0], 0, 0); drawFx(); return; }
   mark.visible = true; mark.position.set(ray.position.x, ray.position.y + 3.9 + Math.sin(tm * 5) * .2, ray.position.z); mark.rotation.y = tm * 2; mark.material.color.set(duel.c[i]);
   r.visible = on; o.ribs.forEach(b => b.m.visible = on && b.q.length > 1);
   const near = Math.abs(dx) < 45; GFX.port = duel.port[i]; GFX.render(cam, tm, near && i ? 1 : [(near ? (q.x + R.x) / 2 : R.x) + 34, ray.position.y, ray.position.z, !near], 0, 0); if (i) drawFx();
   ray.visible = true; mark.visible = false;
 }
-$('b2').onclick = duelStart; $('dbt').onclick = () => { if (duel.s === 'run' || duel.s === 'count') pause(true); else { SND.ui(); duelEnd(); } };
+$('b2').onclick = duelStart; $('dbt').onclick = () => { if (duel.s === 'run' || duel.s === 'count') pause(true); else duelBack(); };
 size(); SND.mute(S.mute); home(); document.body.classList.add('ready'); requestAnimationFrame(loop);
 if (/^(localhost|127\.)/.test(location.hostname)) window.DBG = { S, prep() { let n = 0, mx = 0; while (warmQ && n++ < 999) { const t = performance.now(); prep(); mx = Math.max(mx, performance.now() - t); } return [n, mx | 0]; }, eye() { const v = ray.position.clone().project(cam); return [v.x, v.y, camRoll, Math.atan2(ct.z - cp.z, ct.x - cp.x), Math.atan2(ct.y - cp.y, 40), cam.position.y - hgt(cam.position.x, cam.position.z - R.t.c(cam.position.x))]; }, get R() { return R; }, get duel() { return duel; }, duelStart, duelDown, duelStep, GFX, get tale() { return [mode, tale, sunF, mom.position.clone().project(cam).toArray().map(v => +v.toFixed(2)), mom.visible]; }, finale, start, home, step, sheet, save, bot(sec, warp) { // 스스로 달려 보는 시험용
   for (let i = 0; i < sec * 60; i++) { if (mode !== 'play') break; const a = R.predict(false), b = R.predict(true), s = R.t.d(R.x); hold = R.act ? !!R.act.d.bot(R.act, R, 0) : R.ground ? s < -.03 : !!((b && b.s < -.12 && b.q < .4 && !(a && a.s < -.15 && a.q < .25))); if (warp) { R.sun = R.sunMax; } acc = 0; for (let j = 0; j < 2; j++) { if (R.act) hold = !!R.act.d.bot(R.act, R, 0); R.step(1 / 120, hold); if (R.ev.length) events(); } if (cineT > 0 && warp !== 2) { cineT = 0; cineB = null; slow = slowTo = 1; document.body.classList.remove('cine'); } else if (cineT > 0) return 'cine'; if (i % 6 === 0) draw(.1, .1); } hud(); draw(.016, .016); return [R.x | 0, R.stat]; }, warp(i) { R.x = i * SIM.ZLEN + 40; R.y = R.t.h(R.x) + 1; R.vx = 45; R.zone = i; R.sun = R.sunMax; terrain(R.x, true); jump = true; paint(zi(i), 1, 0, 10); }, set hold(v) { hold = v; }, set paused(v) { paused = v; }, road(m) { S.map = m; home(); }, act(m, lv, sec) { S.map = m; S[K('intro')] = 1; home(); start(); const n = zones(); R.x = (lv ? n - 1 : 1) * SIM.ZLEN + (lv && n === 3 ? 425 : 25); R.zone = Math.floor(R.x / SIM.ZLEN); R.y = R.t.h(R.x) + 1; R.sun = R.sunMax; paint(zi(R.zone), 1, 0, 10); R.step(1 / 120, false); events(); return this.bot(sec || 4, 1); }, get view() { return view; }, SIM, PROPS, ROADS, cur, setDex(i) { dexI = i; drawDex(); }, set maker(v) { maker = v; } };

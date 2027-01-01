@@ -99,3 +99,20 @@ button.big{height:58px;border-radius:29px;background:var(--sun);color:var(--deep
 .dl #dtr{left:50%;right:auto;top:calc(78px + var(--st));bottom:calc(22px + var(--sb));width:6px;height:auto;margin:0 0 0 -3px}.dl #dtr i{left:50%;top:auto;bottom:calc(var(--p,0)*100%)}.dl #dtr i:first-child{translate:-8px 0}.dl #dtr i+i{translate:8px 0}
 .dl #dbt{right:auto;left:50%;top:calc(12px + var(--st));margin:0 0 0 -26px}
 @media(max-height:640px){#b2{top:28%}}
+/* 둘이서: 고르는 화면 */
+#dset{max-width:none}[data-duel=setup] #dset{opacity:1;visibility:visible}[data-duel=setup] #duel{opacity:0!important;visibility:hidden!important}
+#dx{position:absolute;top:calc(8px + var(--st));left:8px}
+#dpn{position:absolute;left:0;right:0;bottom:0;max-width:520px;max-height:100%;margin:auto;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;pointer-events:auto;scrollbar-width:none;padding:16px 16px calc(18px + var(--sb));border-radius:26px 26px 0 0;background:#3a1230e8}#dpn::-webkit-scrollbar{display:none}#dpn button{touch-action:pan-y}
+.dl #dpn{left:auto;right:0;top:0;width:min(430px,52vw);margin:0;border-radius:26px 0 0 26px;display:flex;flex-direction:column}.dl #dpn>:first-child{margin-top:auto}.dl #dpn>:last-child{margin-bottom:auto;flex:none}
+#dmaps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#dmaps button{display:grid;grid-template-columns:30px 1fr;gap:8px;align-items:center;height:48px;padding:0 6px 0 8px;border-radius:15px;background:#672745;text-align:left}#dmaps i{width:30px;height:30px;border-radius:50%}#dmaps b{font:400 clamp(8.5px,2.5vw,10.5px)/1.2 "Krona One",sans-serif;letter-spacing:-.03em}.dl #dmaps b{font-size:10px}
+#dmaps .on,#dopts .on{background:var(--ink);color:var(--deep)}#dmd{margin:8px 2px 10px;font-size:15px;text-align:center}
+#drays{display:grid;gap:8px}#drays>div>div{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}#drays p{display:flex;gap:9px;align-items:baseline;margin:0 2px 5px;font-size:14px;white-space:pre}#drays p b{font-size:16px;color:var(--c)}
+#drays button{height:50px;border-radius:14px;background:#672745;display:grid;place-items:center}#drays svg{width:46px;height:40px;overflow:visible}#drays .on{background:#1f0a1c;box-shadow:inset 0 0 0 3px var(--c)}
+#dopts{display:grid;gap:7px;margin:13px 0 14px}#dopts>div{display:grid;grid-template-columns:58px repeat(3,1fr);gap:7px;align-items:center}#dopts b{font-size:15px;font-weight:700}#dopts button{height:42px;border-radius:13px;background:#672745;font-size:15px}
+#dgo{width:100%}
+@media(max-height:700px) and (max-width:600px){#dpn{padding-top:12px}#dmaps button,#drays button{height:44px}#dopts button{height:38px}#dopts{margin:10px 0;gap:6px}#dmd{margin:6px 0}#dgo{height:52px}}
+#dopts .sl{grid-template-columns:58px 42px 1fr 42px 40px}#dopts .sl button{font-size:22px;font-weight:700}#dgn{font:400 19px "Krona One",sans-serif;text-align:right;font-variant-numeric:tabular-nums;color:var(--sun)}
+#deg{-webkit-appearance:none;appearance:none;width:100%;height:42px;margin:0;background:none;touch-action:none;cursor:pointer}#deg::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:linear-gradient(90deg,var(--sun) var(--f),#672745 var(--f))}#deg::-moz-range-track{height:8px;border-radius:8px;background:linear-gradient(90deg,var(--sun) var(--f),#672745 var(--f))}
+#deg::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;margin-top:-10px;border-radius:50%;background:var(--ink);box-shadow:0 2px 6px #0007}#deg::-moz-range-thumb{width:28px;height:28px;border:0;border-radius:50%;background:var(--ink)}#deg:focus-visible{outline:3px solid var(--sun);border-radius:14px}
+#dmaps button{overflow:hidden;gap:7px;padding-right:4px}#dmaps b{font-size:clamp(7px,2vw,10px);letter-spacing:-.06em}
+.dl #dpn #dgo{position:sticky;bottom:0;box-shadow:0 0 0 12px #3a1230,inset 0 -5px #0003}
